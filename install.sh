@@ -42,9 +42,13 @@ install_package() {
     local venv_dir="${XDG_DATA_HOME:-$HOME/.local/share}/kameleon/venv"
     local bin_dir="$HOME/.local/bin"
     info "Creating virtual environment at $venv_dir..."
-    python3 -m venv "$venv_dir"
-    "$venv_dir/bin/pip" install --upgrade pip >/dev/null
-    "$venv_dir/bin/pip" install "$REPO_DIR"
+    python3 -m venv --clear "$venv_dir"
+
+    info "Installing kameleon into virtual environment..."
+    "$venv_dir/bin/python" -m pip install \
+        --no-input \
+        --disable-pip-version-check \
+        "$REPO_DIR"
 
     mkdir -p "$bin_dir"
     ln -sf "$venv_dir/bin/kameleon" "$bin_dir/kameleon"
