@@ -61,6 +61,8 @@ def apply_palette(
     current_state.mode = palette.mode
     if palette.source == "preset":
         current_state.preset = palette.name
+        # switching to a static preset disables automatic wallpaper syncing
+        current_state.auto_wallpaper = False
     else:
         current_state.preset = None
         current_state.wallpaper = palette.wallpaper
@@ -92,6 +94,7 @@ def apply_wallpaper(
     config: Config | None = None,
     state_path: Path | None = None,
     targets: list[Target] | None = None,
+    auto_wallpaper: bool | None = None,
 ) -> tuple[Palette, KameleonState, list[TargetResult]]:
     cfg = config or load_config()
     current_state = load_state(state_path)
@@ -100,7 +103,10 @@ def apply_wallpaper(
         image_path,
         mode=resolved_mode,
         scheme_type=cfg.matugen_scheme,
+        source_color_index=cfg.matugen_source_color_index,
     )
+    if auto_wallpaper is not None:
+        current_state.auto_wallpaper = auto_wallpaper
     state, results = apply_palette(
         palette,
         state=current_state,
@@ -109,6 +115,44 @@ def apply_wallpaper(
         state_path=state_path,
     )
     return palette, state, results
+
+
+def set_auto_wallpaper(
+    target: bool | Literal["on", "off", "toggle"],
+    wallpaper_path: str | Path | None = None,
+    mode: ThemeMode | None = None,
+    config: Config | None = None,
+    state_path: Path | None = None,
+    targets: list[Target] | None = None,
+) -> tuple[Palette | None, KameleonState, list[TargetResult]]:
+    cfg = config or load_config()
+    current_state = load_state(state_path)
+
+    if isinstance(target, bool):
+        enabled = target
+    elif target == "toggle":
+        enabled = not current_state.auto_wallpaper
+    else:
+        enabled = target == "on"
+
+    if not enabled:
+        current_state.auto_wallpaper = False
+        save_state(current_state, state_path)
+        return None, current_state, []
+
+    if wallpaper_path is not None and Path(wallpaper_path).expanduser().is_file():
+        return apply_wallpaper(
+            wallpaper_path,
+            mode=mode,
+            config=cfg,
+            state_path=state_path,
+            targets=targets,
+            auto_wallpaper=True,
+        )
+
+    current_state.auto_wallpaper = True
+    save_state(current_state, state_path)
+    return None, current_state, []
 
 
 def apply_mode(

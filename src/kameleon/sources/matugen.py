@@ -204,6 +204,7 @@ def extract_from_wallpaper(
     image_path: str | Path,
     mode: ThemeMode = "dark",
     scheme_type: str = "scheme-tonal-spot",
+    source_color_index: int = 0,
 ) -> Palette:
     matugen_bin = shutil.which("matugen")
     if not matugen_bin:
@@ -215,7 +216,7 @@ def extract_from_wallpaper(
     if not resolved.is_file():
         raise FileNotFoundError(f"wallpaper file not found: {resolved}")
 
-    cmd = [
+    base_cmd = [
         matugen_bin,
         "image",
         str(resolved),
@@ -227,7 +228,11 @@ def extract_from_wallpaper(
         "hex",
         "--dry-run",
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    # matugen 4.x prompts on a tty when multiple source colors are found unless an index is passed
+    cmd = [*base_cmd, "--source-color-index", str(source_color_index)]
+    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+    if proc.returncode != 0 and "--source-color-index" in (proc.stderr or ""):
+        proc = subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         err = proc.stderr.strip() or proc.stdout.strip() or f"exit code {proc.returncode}"
         raise MatugenError(f"matugen failed: {err}")

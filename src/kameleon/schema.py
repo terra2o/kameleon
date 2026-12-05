@@ -131,6 +131,7 @@ class KameleonState(BaseModel):
     wallpaper: str | None = None
     mode: ThemeMode = "dark"
     active_slot: Slot = "A"
+    auto_wallpaper: bool = False
 
     def next_slot(self) -> Slot:
         return "B" if self.active_slot == "A" else "A"
@@ -142,6 +143,7 @@ class KameleonState(BaseModel):
 
 class Config(BaseModel):
     matugen_scheme: str = "scheme-tonal-spot"
+    matugen_source_color_index: int = Field(default=0, ge=0, le=4)
     debounce_ms: int = Field(default=300, ge=50, le=5000)
     enable_plasma: bool = True
     enable_gtk4: bool = True

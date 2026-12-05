@@ -16,7 +16,7 @@ from urllib.parse import unquote
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
-from kameleon.engine import apply_mode, apply_preset, apply_wallpaper
+from kameleon.engine import apply_mode, apply_preset, apply_wallpaper, set_auto_wallpaper
 from kameleon.schema import Config, load_config, load_state
 
 logger = logging.getLogger("kameleon.daemon")
@@ -179,8 +179,8 @@ class KameleonDaemon:
 
         self._last_wallpaper = new_wallpaper
         state = load_state()
-        if state.source != "wallpaper":
-            logger.info("wallpaper changed to %s, ignored (active source is %s)", new_wallpaper, state.source)
+        if not state.auto_wallpaper:
+            logger.info("wallpaper changed to %s, ignored (auto-wallpaper is disabled)", new_wallpaper)
             return
 
         if not Path(new_wallpaper).is_file():
@@ -190,9 +190,26 @@ class KameleonDaemon:
         with self._apply_lock:
             logger.info("applying dynamic wallpaper palette: %s (mode=%s)", new_wallpaper, state.mode)
             try:
-                apply_wallpaper(new_wallpaper, mode=state.mode, config=self.config)
+                apply_wallpaper(new_wallpaper, mode=state.mode, config=self.config, auto_wallpaper=True)
             except Exception as exc:
                 logger.error("failed to apply wallpaper palette: %s", exc)
+
+    def sync_wallpaper_on_startup(self) -> None:
+        state = load_state()
+        if not state.auto_wallpaper:
+            return
+        current = parse_plasma_wallpaper(self.appletsrc_path)
+        if not current or current == state.wallpaper:
+            return
+        if not Path(current).is_file():
+            return
+        self._last_wallpaper = current
+        with self._apply_lock:
+            logger.info("syncing active wallpaper palette on startup: %s (mode=%s)", current, state.mode)
+            try:
+                apply_wallpaper(current, mode=state.mode, config=self.config, auto_wallpaper=True)
+            except Exception as exc:
+                logger.error("failed to sync wallpaper palette on startup: %s", exc)
 
     def _handle_ipc_request(self, payload: dict[str, Any]) -> dict[str, Any]:
         action = payload.get("action")
@@ -231,6 +248,22 @@ class KameleonDaemon:
             if action == "mode":
                 mode_arg = payload.get("mode", "toggle")
                 _, state, results = apply_mode(mode_arg, config=self.config)
+                return {
+                    "ok": True,
+                    "state": state.model_dump(),
+                    "results": [r.__dict__ for r in results],
+                }
+            if action == "auto":
+                target = payload.get("target", "toggle")
+                current_wall = parse_plasma_wallpaper(self.appletsrc_path)
+                _, state, results = set_auto_wallpaper(
+                    target,
+                    wallpaper_path=current_wall,
+                    mode=payload.get("mode"),
+                    config=self.config,
+                )
+                if current_wall:
+                    self._last_wallpaper = str(current_wall)
                 return {
                     "ok": True,
                     "state": state.model_dump(),
@@ -291,6 +324,7 @@ class KameleonDaemon:
         ipc_thread = threading.Thread(target=self._ipc_loop, daemon=True)
         ipc_thread.start()
 
+        self.sync_wallpaper_on_startup()
         logger.info("kameleon daemon started (watching %s, socket %s)", self.appletsrc_path, self.socket_path)
 
         def _on_signal(signum: int, _frame: Any) -> None:
@@ -401,7 +435,8 @@ def install_systemd_service(
 
     for args in (
         [systemctl_bin, "--user", "daemon-reload"],
-        [systemctl_bin, "--user", "enable", "--now", "kameleon.service"],
+        [systemctl_bin, "--user", "enable", "kameleon.service"],
+        [systemctl_bin, "--user", "restart", "kameleon.service"],
     ):
         proc = subprocess.run(args, capture_output=True, text=True, check=False)
         if proc.returncode != 0:

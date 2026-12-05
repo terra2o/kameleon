@@ -14,7 +14,7 @@ from kameleon.daemon import (
     parse_plasma_wallpaper,
     send_ipc_command,
 )
-from kameleon.engine import apply_mode, apply_preset, apply_wallpaper
+from kameleon.engine import apply_mode, apply_preset, apply_wallpaper, set_auto_wallpaper
 from kameleon.schema import ThemeMode, load_state
 from kameleon.sources.matugen import MatugenError
 from kameleon.sources.presets import list_presets
@@ -97,6 +97,56 @@ def cmd_wallpaper(
     _print_results(results)
 
 
+@app.command("auto")
+def cmd_auto(
+    target: Literal["on", "off", "toggle"] = typer.Argument(
+        "toggle",
+        help="Enable, disable, or toggle automatic wallpaper fetching (on, off, toggle).",
+    ),
+    mode: Optional[ThemeMode] = typer.Option(
+        None,
+        "--mode",
+        "-m",
+        help="Override color mode (dark or light) when enabling.",
+    ),
+) -> None:
+    """Toggle automatic palette extraction from the active KDE Plasma wallpaper."""
+    detected_wallpaper = parse_plasma_wallpaper()
+    try:
+        palette, state, results = set_auto_wallpaper(
+            target,
+            wallpaper_path=detected_wallpaper,
+            mode=mode,
+        )
+    except (FileNotFoundError, MatugenError) as exc:
+        typer.secho(f"error: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+
+    _notify_daemon_reload()
+    if state.auto_wallpaper:
+        if palette:
+            typer.echo(
+                f"Auto-wallpaper enabled. Applied palette from '{palette.wallpaper}' "
+                f"({palette.mode}, scheme={state.active_scheme_name})"
+            )
+            _print_results(results)
+        else:
+            typer.echo("Auto-wallpaper enabled.")
+            typer.secho(
+                "  warning: could not detect active Plasma wallpaper; will apply on next wallpaper change.",
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+        if not is_daemon_running():
+            typer.secho(
+                "  note: daemon is not running; run 'kameleon daemon install' to watch wallpaper changes automatically.",
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+    else:
+        typer.echo("Auto-wallpaper disabled.")
+
+
 @app.command("mode")
 def cmd_mode(
     target: Literal["dark", "light", "toggle"] = typer.Argument(
@@ -126,14 +176,15 @@ def cmd_status() -> None:
     running = is_daemon_running()
 
     typer.echo(f"kameleon {__version__}")
-    typer.echo(f"  source:        {state.source}")
+    typer.echo(f"  source:         {state.source}")
     if state.source == "preset":
-        typer.echo(f"  preset:        {state.preset or 'none'}")
+        typer.echo(f"  preset:         {state.preset or 'none'}")
     else:
-        typer.echo(f"  wallpaper:     {state.wallpaper or 'none'}")
-    typer.echo(f"  mode:          {state.mode}")
-    typer.echo(f"  active scheme: {state.active_scheme_name} (slot {state.active_slot})")
-    typer.echo(f"  daemon:        {'running' if running else 'stopped'}")
+        typer.echo(f"  wallpaper:      {state.wallpaper or 'none'}")
+    typer.echo(f"  mode:           {state.mode}")
+    typer.echo(f"  auto-wallpaper: {'on' if state.auto_wallpaper else 'off'}")
+    typer.echo(f"  active scheme:  {state.active_scheme_name} (slot {state.active_slot})")
+    typer.echo(f"  daemon:         {'running' if running else 'stopped'}")
 
 
 @app.command("list")

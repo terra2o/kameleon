@@ -87,12 +87,20 @@ check_optional_deps() {
     esac
 }
 
+restart_daemon_if_running() {
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet kameleon.service 2>/dev/null; then
+        info "Restarting running kameleon.service..."
+        systemctl --user restart kameleon.service || warn "Failed to restart kameleon.service; restart it manually."
+    fi
+}
+
 main() {
     local distro
     distro="$(detect_distro)"
     info "Detected distro: $distro"
     check_python
     install_package
+    restart_daemon_if_running
     check_optional_deps "$distro"
     info "Done! Make sure ~/.local/bin is in your PATH, then run:"
     info "  kameleon list"

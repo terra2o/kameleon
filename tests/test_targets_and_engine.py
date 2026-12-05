@@ -3,10 +3,10 @@ import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
-from kameleon.daemon import install_systemd_service
-from kameleon.engine import apply_mode, apply_preset, default_targets
+from kameleon.daemon import KameleonDaemon, install_systemd_service
+from kameleon.engine import apply_mode, apply_preset, apply_wallpaper, default_targets, set_auto_wallpaper
 from kameleon.renderer import TemplateRenderer
-from kameleon.schema import Config, KameleonState, load_state
+from kameleon.schema import Config, KameleonState, load_state, save_state
 from kameleon.sources.presets import get_preset
 from kameleon.targets.emacs import EmacsTarget, resolve_emacs_theme_path
 from kameleon.targets.gtk4 import Gtk4Target
@@ -345,3 +345,88 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
     assert targets[0].theme_path == emacs_out
     assert isinstance(targets[1], VesktopTarget)
     assert targets[1].theme_path == vesktop_out
+
+
+def test_auto_wallpaper_toggle_and_preset_disables_auto(tmp_path: Path) -> None:
+    state_file = tmp_path / "state.json"
+    wall_file = tmp_path / "wall.png"
+    wall_file.write_bytes(b"png")
+    targets = [Gtk4Target(css_path=tmp_path / "gtk.css")]
+    cfg = Config()
+    fake_palette = get_preset("catppuccin-mocha").model_copy(
+        update={"name": "wallpaper-wall", "source": "wallpaper", "wallpaper": str(wall_file)}
+    )
+
+    with (
+        patch("kameleon.targets.gtk4.shutil.which", return_value=None),
+        patch("kameleon.engine.extract_from_wallpaper", return_value=fake_palette),
+    ):
+        # manual wallpaper apply leaves auto_wallpaper off by default
+        _, manual_state, _ = apply_wallpaper(wall_file, config=cfg, state_path=state_file, targets=targets)
+        assert manual_state.source == "wallpaper"
+        assert manual_state.auto_wallpaper is False
+
+        # toggling auto on applies the wallpaper and persists auto_wallpaper=True
+        palette, on_state, _ = set_auto_wallpaper(
+            "toggle", wallpaper_path=wall_file, config=cfg, state_path=state_file, targets=targets
+        )
+        assert palette is not None
+        assert on_state.auto_wallpaper is True
+        assert load_state(state_file).auto_wallpaper is True
+
+        # switching to a static preset disables auto_wallpaper
+        _, preset_state, _ = apply_preset("catppuccin-mocha", config=cfg, state_path=state_file, targets=targets)
+        assert preset_state.source == "preset"
+        assert preset_state.auto_wallpaper is False
+        assert load_state(state_file).auto_wallpaper is False
+
+        # enabling then turning off persists False
+        _, enabled_state, _ = set_auto_wallpaper(
+            "on", wallpaper_path=wall_file, config=cfg, state_path=state_file, targets=targets
+        )
+        assert enabled_state.auto_wallpaper is True
+        off_palette, off_state, off_results = set_auto_wallpaper(
+            "off", wallpaper_path=wall_file, config=cfg, state_path=state_file, targets=targets
+        )
+        assert off_palette is None
+        assert off_results == []
+        assert off_state.auto_wallpaper is False
+        assert load_state(state_file).auto_wallpaper is False
+
+
+def test_daemon_only_applies_wallpaper_changes_when_auto_enabled(tmp_path: Path) -> None:
+    appletsrc = tmp_path / "plasma-org.kde.plasma.desktop-appletsrc"
+    wall1 = tmp_path / "wall1.png"
+    wall2 = tmp_path / "wall2.png"
+    wall1.write_bytes(b"1")
+    wall2.write_bytes(b"2")
+
+    appletsrc.write_text(
+        f"[Containments][1][Wallpaper][org.kde.image][General]\nImage={wall1}\n",
+        encoding="utf-8",
+    )
+    daemon = KameleonDaemon(config=Config(), appletsrc_path=appletsrc, socket_path=tmp_path / "k.sock")
+
+    # update wallpaper in appletsrc while auto_wallpaper is False
+    appletsrc.write_text(
+        f"[Containments][1][Wallpaper][org.kde.image][General]\nImage={wall2}\n",
+        encoding="utf-8",
+    )
+    with (
+        patch("kameleon.daemon.load_state", return_value=KameleonState(source="wallpaper", auto_wallpaper=False)),
+        patch("kameleon.daemon.apply_wallpaper") as mock_apply,
+    ):
+        daemon.handle_wallpaper_change()
+        mock_apply.assert_not_called()
+
+    # now enable auto_wallpaper and switch back to wall1
+    appletsrc.write_text(
+        f"[Containments][1][Wallpaper][org.kde.image][General]\nImage={wall1}\n",
+        encoding="utf-8",
+    )
+    with (
+        patch("kameleon.daemon.load_state", return_value=KameleonState(source="wallpaper", mode="dark", auto_wallpaper=True)),
+        patch("kameleon.daemon.apply_wallpaper") as mock_apply,
+    ):
+        daemon.handle_wallpaper_change()
+        mock_apply.assert_called_once_with(str(wall1), mode="dark", config=daemon.config, auto_wallpaper=True)

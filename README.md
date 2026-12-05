@@ -18,6 +18,7 @@ kameleon list
 kameleon preset catppuccin-mocha
 kameleon mode toggle
 kameleon wallpaper /path/to/wallpaper.png
+kameleon auto toggle
 kameleon status
 kameleon daemon install
 ```

@@ -1,3 +1,8 @@
+import json
+import subprocess
+from pathlib import Path
+from unittest.mock import patch
+
 import pytest
 from pydantic import ValidationError
 
@@ -8,7 +13,7 @@ from kameleon.schema import (
     hex_to_rgba_str,
     normalize_hex,
 )
-from kameleon.sources.matugen import MatugenError, parse_matugen_json
+from kameleon.sources.matugen import MatugenError, extract_from_wallpaper, parse_matugen_json
 from kameleon.sources.presets import get_paired_preset, get_preset, list_presets
 
 
@@ -130,3 +135,61 @@ def test_parse_matugen_invalid_payload_raises() -> None:
 
     with pytest.raises(ValidationError):
         KameleonState(active_slot="C")  # type: ignore[arg-type]
+
+
+def test_extract_from_wallpaper_passes_source_color_index_and_falls_back(tmp_path: Path) -> None:
+    wall = tmp_path / "wall.png"
+    wall.write_bytes(b"fake-png")
+
+    sample_json = json.dumps(
+        {
+            "colors": {
+                "background": {"dark": {"color": "#151218"}},
+                "on_background": {"dark": {"color": "#e7e0e8"}},
+                "surface": {"dark": {"color": "#151218"}},
+                "on_surface": {"dark": {"color": "#e7e0e8"}},
+                "primary": {"dark": {"color": "#d6bbfb"}},
+                "on_primary": {"dark": {"color": "#3b255b"}},
+                "secondary": {"dark": {"color": "#cfc2da"}},
+                "tertiary": {"dark": {"color": "#f2b7c2"}},
+                "outline": {"dark": {"color": "#958e99"}},
+                "error": {"dark": {"color": "#ffb4ab"}},
+            }
+        }
+    )
+
+    calls: list[list[str]] = []
+
+    def fake_run_v4(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        assert kwargs.get("stdin") == subprocess.DEVNULL
+        return subprocess.CompletedProcess(cmd, 0, sample_json, "")
+
+    with (
+        patch("kameleon.sources.matugen.shutil.which", return_value="/usr/bin/matugen"),
+        patch("kameleon.sources.matugen.subprocess.run", side_effect=fake_run_v4),
+    ):
+        palette = extract_from_wallpaper(wall, mode="dark")
+        assert palette.material.primary == "#d6bbfb"
+        assert len(calls) == 1
+        assert "--source-color-index" in calls[0]
+        assert calls[0][calls[0].index("--source-color-index") + 1] == "0"
+
+    # simulate older matugen rejecting --source-color-index
+    calls.clear()
+
+    def fake_run_legacy(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if "--source-color-index" in cmd:
+            return subprocess.CompletedProcess(cmd, 2, "", "error: unexpected argument '--source-color-index' found")
+        return subprocess.CompletedProcess(cmd, 0, sample_json, "")
+
+    with (
+        patch("kameleon.sources.matugen.shutil.which", return_value="/usr/bin/matugen"),
+        patch("kameleon.sources.matugen.subprocess.run", side_effect=fake_run_legacy),
+    ):
+        palette = extract_from_wallpaper(wall, mode="dark")
+        assert palette.material.primary == "#d6bbfb"
+        assert len(calls) == 2
+        assert "--source-color-index" in calls[0]
+        assert "--source-color-index" not in calls[1]
