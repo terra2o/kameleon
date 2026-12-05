@@ -1,26 +1,69 @@
 # kameleon
 
-CLI and background theme daemon for KDE Plasma 6. Manages system-wide color palettes from dynamic wallpapers (via `matugen`) or built-in static presets (such as Catppuccin Mocha & Latte) without changing Plasma's Global Theme.
+CLI and background theme daemon for KDE Plasma 6. `kameleon` applies consistent color palettes across your desktop, browser, editor, chat, and terminal apps—either dynamically extracted from your wallpaper (via `matugen`) or from static color presets (such as Catppuccin Mocha & Latte)—without changing Plasma's Global Theme.
 
-## Targets
-- **KDE Plasma 6**: Renders `.colors` schemes to `~/.local/share/color-schemes/` using A/B ping-pong (`Kameleon_A` / `Kameleon_B`) and applies via `plasma-apply-colorscheme`.
-- **GTK4**: Renders `@define-color` overrides to `~/.config/gtk-4.0/gtk.css` and syncs `gsettings` `color-scheme`.
-- **Firefox (`pywalfox`)**: Writes `~/.cache/wal/colors.json` and runs `pywalfox update` when installed.
-- **Emacs**: Renders a `deftheme` to `~/.config/doom/themes/kameleon-theme.el` (if Doom Emacs is detected), `~/.config/emacs/themes/kameleon-theme.el`, or `~/.emacs.d/themes/kameleon-theme.el`, and live-reloads via `emacsclient` when an Emacs server is running.
-- **Vesktop**: Renders a self-contained Vencord CSS theme to `~/.config/vesktop/themes/kameleon.theme.css` (or the Flatpak themes directory). Enable **Kameleon** once under *Settings -> Vencord -> Themes* for automatic hot-reloading.
-- **Ghostty**: Renders a theme file to `~/.config/ghostty/themes/kameleon` and reloads running instances via `SIGUSR2`. Add `theme = kameleon` once to `~/.config/ghostty/config`.
-- **Konsole**: Renders a color scheme to `~/.local/share/konsole/Kameleon.colorscheme`. Select **Kameleon** once under *Settings -> Edit Current Profile -> Appearance*.
+## Features
 
-## Quick Start
+- **Dynamic wallpaper theming**: Extracts Material You + ANSI palettes from any image or your active KDE Plasma wallpaper using `matugen`.
+- **Static presets & dark/light pairing**: Ships with built-in `catppuccin-mocha` and `catppuccin-latte` presets and supports custom JSON presets.
+- **Background wallpaper daemon**: Watches Plasma's wallpaper config (`plasma-org.kde.plasma.desktop-appletsrc`) and updates your theme automatically when `auto-wallpaper` is enabled.
+- **Customizable templates**: Every target is rendered with Jinja2 and can be overridden with your own templates.
+
+## Requirements
+
+- **Python 3.11+**
+- Optional external tools (only needed for the targets/features you use):
+  - `matugen` — wallpaper color extraction
+  - `plasma-apply-colorscheme` — applying KDE Plasma 6 color schemes
+  - `gsettings` — syncing GTK / portal dark & light mode
+  - `pywalfox` — updating Firefox theme colors
+  - `emacsclient` — live-reloading a running Emacs server
+  - `pkill` — live-reloading running Ghostty instances via `SIGUSR2`
+
+## Installation
 
 ```bash
 ./install.sh
-
-kameleon list
-kameleon preset catppuccin-mocha
-kameleon mode toggle
-kameleon wallpaper /path/to/wallpaper.png
-kameleon auto toggle
-kameleon status
-kameleon daemon install
 ```
+
+The install script uses `pipx` or `uv tool` when available, or falls back to an isolated virtual environment at `~/.local/share/kameleon/venv` and links `kameleon` and `kam` into `~/.local/bin`.
+
+To install manually with `pipx`:
+
+```bash
+pipx install .
+```
+
+## Quick Start
+
+Both `kameleon` and the short alias `kam` are installed:
+
+```bash
+kameleon list                        # list available presets
+kameleon preset catppuccin-mocha     # apply a static preset
+kameleon mode toggle                 # switch between dark and light mode
+kameleon wallpaper /path/to/img.png  # extract and apply colors from an image
+kameleon auto toggle                 # toggle automatic Plasma wallpaper syncing
+kameleon status                      # show active source, mode, and daemon status
+kameleon daemon install              # install & enable the systemd --user daemon
+```
+
+## Supported Targets
+
+| Target | Output Path | Live Reload | One-Time Setup |
+| --- | --- | --- | --- |
+| **KDE Plasma 6** | `~/.local/share/color-schemes/Kameleon_{A,B}.colors` | Automatic (`plasma-apply-colorscheme`) | None |
+| **GTK4** | `~/.config/gtk-4.0/gtk.css` | Automatic (`gsettings` color-scheme) | None |
+| **Firefox** | `~/.cache/wal/colors.json` | Automatic (`pywalfox`) | Install Pywalfox extension & CLI |
+| **Emacs / Doom** | `~/.config/doom/themes/kameleon-theme.el` (or Emacs themes dir) | Automatic (`emacsclient` if running) | Load `kameleon` theme in config |
+| **Vesktop** | `~/.config/vesktop/themes/kameleon.theme.css` (or Flatpak path) | Automatic (Vencord watcher) | Enable **Kameleon** in Vencord Themes |
+| **Ghostty** | `~/.config/ghostty/themes/kameleon` | Automatic (`SIGUSR2` via `pkill`) | Add `theme = kameleon` to Ghostty config |
+| **Konsole** | `~/.local/share/konsole/Kameleon.colorscheme` | New tabs/windows | Select **Kameleon** in Konsole profile |
+
+See [docs/targets.md](docs/targets.md) for full per-target setup instructions.
+
+## Documentation
+
+- [Targets & One-Time Setup](docs/targets.md) — output paths, reload behavior, and manual setup steps for every target (including Ghostty and Konsole)
+- [CLI & Daemon Guide](docs/cli-and-daemon.md) — command reference, `auto-wallpaper` behavior, systemd service management, and troubleshooting
+- [Configuration & Customization](docs/configuration.md) — `config.json` options, `state.json`, custom presets, and Jinja2 template overrides

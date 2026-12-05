@@ -1,0 +1,113 @@
+# Targets & One-Time Setup
+
+`kameleon` renders theme files atomically for each enabled target. All targets are enabled by default and can be toggled individually in `~/.config/kameleon/config.json` (see [Configuration & Customization](configuration.md)).
+
+---
+
+## KDE Plasma 6
+
+- **Config toggle**: `enable_plasma` (default: `true`)
+- **Output path**: `~/.local/share/color-schemes/Kameleon_A.colors` and `Kameleon_B.colors`
+- **Live reload**: Automatic via `plasma-apply-colorscheme`
+- **One-time setup**: None
+
+Plasma ignores `plasma-apply-colorscheme` if the requested scheme name matches the currently active scheme. To guarantee an immediate refresh on every theme change, `kameleon` alternates between `Kameleon_A` and `Kameleon_B` (A/B ping-pong) and tracks the active slot in `~/.config/kameleon/state.json`.
+
+---
+
+## GTK4
+
+- **Config toggle**: `enable_gtk4` (default: `true`)
+- **Output path**: `~/.config/gtk-4.0/gtk.css`
+- **Live reload**: Automatic `color-scheme` sync via `gsettings` (`prefer-dark` / `prefer-light`)
+- **One-time setup**: None
+
+Writes `@define-color` overrides for GTK4 / libadwaita applications and updates `org.gnome.desktop.interface color-scheme` via `gsettings`.
+
+---
+
+## Firefox (`pywalfox`)
+
+- **Config toggle**: `enable_pywalfox` (default: `true`)
+- **Output path**: `~/.cache/wal/colors.json`
+- **Live reload**: Automatic via `pywalfox <dark|light>` followed by `pywalfox update`
+- **One-time setup**:
+  1. Install the **Pywalfox** extension in Firefox.
+  2. Install the `pywalfox` CLI package and register its native messaging host:
+     ```bash
+     pywalfox install
+     ```
+
+If `pywalfox` is not found in `PATH`, `kameleon` still writes `~/.cache/wal/colors.json` and reports a warning.
+
+---
+
+## Emacs / Doom Emacs
+
+- **Config toggle**: `enable_emacs` (default: `true`)
+- **Path override**: `emacs_theme_path`
+- **Output path** (first existing directory wins, falling back to XDG Emacs):
+  1. `$XDG_CONFIG_HOME/doom/themes/kameleon-theme.el` (`~/.config/doom/themes/kameleon-theme.el`)
+  2. `~/.doom.d/themes/kameleon-theme.el`
+  3. `$XDG_CONFIG_HOME/emacs/themes/kameleon-theme.el` (`~/.config/emacs/themes/kameleon-theme.el`)
+  4. `~/.emacs.d/themes/kameleon-theme.el`
+- **Live reload**: Automatic via `emacsclient --eval` when an Emacs server is running (never spawns a new frame if Emacs is closed).
+- **One-time setup**:
+  - **Doom Emacs** (`~/.config/doom/config.el`):
+    ```elisp
+    (setq doom-theme 'kameleon)
+    ```
+  - **Vanilla Emacs** (`init.el`):
+    ```elisp
+    (add-to-list 'custom-theme-load-path "~/.config/emacs/themes")
+    (load-theme 'kameleon t)
+    ```
+
+---
+
+## Vesktop
+
+- **Config toggle**: `enable_vesktop` (default: `true`)
+- **Path override**: `vesktop_theme_path`
+- **Output path**:
+  1. `$XDG_CONFIG_HOME/vesktop/themes/kameleon.theme.css` (native install, default)
+  2. `~/.var/app/dev.vencord.Vesktop/config/vesktop/themes/kameleon.theme.css` (Flatpak install, used automatically when the native directory is absent)
+- **Live reload**: Automatic (Vencord watches the themes directory).
+- **One-time setup**:
+  1. Run `kameleon preset catppuccin-mocha` (or any theme command) once so `kameleon.theme.css` exists.
+  2. In Vesktop, open **Settings -> Vencord -> Themes** and enable **Kameleon**.
+
+---
+
+## Ghostty
+
+- **Config toggle**: `enable_ghostty` (default: `true`)
+- **Path override**: `ghostty_theme_path`
+- **Output path**: `$XDG_CONFIG_HOME/ghostty/themes/kameleon` (default: `~/.config/ghostty/themes/kameleon`)
+- **Live reload**: Automatic via `SIGUSR2` (`pkill -USR2 -x ghostty`). If Ghostty is not running or `pkill` is unavailable, `kameleon` still writes the theme file without error.
+- **One-time manual setup**:
+  1. Run `kameleon` once (e.g. `kameleon preset catppuccin-mocha`) so the theme file is created.
+  2. Add the theme name to `~/.config/ghostty/config`:
+     ```ini
+     theme = kameleon
+     ```
+  3. Reload Ghostty once (`Ctrl+Shift+,`) or restart it. Subsequent `kameleon` theme changes will hot-reload all open Ghostty windows automatically.
+
+> Note: Ghostty loads themes before your main `config` file, so make sure you don't have conflicting `background`, `foreground`, or `palette` lines hardcoded in `~/.config/ghostty/config` that would override `theme = kameleon`.
+
+---
+
+## Konsole
+
+- **Config toggle**: `enable_konsole` (default: `true`)
+- **Path override**: `konsole_scheme_path`
+- **Output path**: `$XDG_DATA_HOME/konsole/Kameleon.colorscheme` (default: `~/.local/share/konsole/Kameleon.colorscheme`)
+- **Live reload**: New tabs and windows pick up the updated scheme automatically. Already-open Konsole tabs keep their cached colors because `kameleon` writes a single `.colorscheme` file and never modifies your Konsole `.profile` files.
+- **One-time manual setup**:
+  1. Run `kameleon` once (e.g. `kameleon preset catppuccin-mocha`) so `Kameleon.colorscheme` is created.
+  2. In Konsole, open **Settings -> Edit Current Profile -> Appearance**, select **Kameleon** from the color scheme list, and click **Apply**.
+  3. Alternatively, enter the theme name directly in your profile file (`~/.local/share/konsole/<YourProfile>.profile`):
+     ```ini
+     [Appearance]
+     ColorScheme=Kameleon
+     ```
