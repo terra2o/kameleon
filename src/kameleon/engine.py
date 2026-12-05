@@ -17,6 +17,7 @@ from kameleon.sources.matugen import extract_from_wallpaper
 from kameleon.sources.presets import get_paired_preset, get_preset
 from kameleon.targets.base import Target, TargetResult
 from kameleon.targets.emacs import EmacsTarget
+from kameleon.targets.flatpak_kde import FlatpakKdeTarget
 from kameleon.targets.ghostty import GhosttyTarget
 from kameleon.targets.gtk4 import Gtk4Target, sync_gsettings_color_scheme
 from kameleon.targets.konsole import KonsoleTarget
@@ -29,6 +30,8 @@ def default_targets(config: Config) -> list[Target]:
     targets: list[Target] = []
     if config.enable_plasma:
         targets.append(PlasmaTarget())
+    if config.enable_flatpak_kde:
+        targets.append(FlatpakKdeTarget())
     if config.enable_gtk4:
         targets.append(Gtk4Target())
     if config.enable_pywalfox:

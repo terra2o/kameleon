@@ -22,6 +22,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `matugen_source_color_index` | `int` (`0`–`4`) | `0` | Source color index passed to `matugen --source-color-index` when multiple seed colors are detected. |
 | `debounce_ms` | `int` (`50`–`5000`) | `300` | Debounce interval (in milliseconds) before the daemon reacts to `appletsrc` changes. |
 | `enable_plasma` | `bool` | `true` | Enable the KDE Plasma 6 target. |
+| `enable_flatpak_kde` | `bool` | `true` | Sync `kdeglobals` and broadcast reload signals for Flatpak KDE/Qt apps. |
 | `enable_gtk4` | `bool` | `true` | Enable the GTK4 target and `gsettings` color-scheme sync. |
 | `enable_pywalfox` | `bool` | `true` | Enable the Firefox (`pywalfox`) target. |
 | `enable_emacs` | `bool` | `true` | Enable the Emacs / Doom Emacs target. |
@@ -42,6 +43,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
   "matugen_source_color_index": 0,
   "debounce_ms": 300,
   "enable_plasma": true,
+  "enable_flatpak_kde": true,
   "enable_gtk4": true,
   "enable_pywalfox": true,
   "enable_emacs": true,

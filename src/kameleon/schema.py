@@ -146,6 +146,7 @@ class Config(BaseModel):
     matugen_source_color_index: int = Field(default=0, ge=0, le=4)
     debounce_ms: int = Field(default=300, ge=50, le=5000)
     enable_plasma: bool = True
+    enable_flatpak_kde: bool = True
     enable_gtk4: bool = True
     enable_pywalfox: bool = True
     enable_emacs: bool = True

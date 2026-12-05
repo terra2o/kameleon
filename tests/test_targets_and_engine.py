@@ -9,6 +9,7 @@ from kameleon.renderer import TemplateRenderer
 from kameleon.schema import Config, KameleonState, load_state, save_state
 from kameleon.sources.presets import get_preset
 from kameleon.targets.emacs import EmacsTarget, resolve_emacs_theme_path
+from kameleon.targets.flatpak_kde import FlatpakKdeTarget, has_flatpak_kde_override
 from kameleon.targets.ghostty import GhosttyTarget, resolve_ghostty_theme_path
 from kameleon.targets.gtk4 import Gtk4Target
 from kameleon.targets.konsole import KonsoleTarget, resolve_konsole_scheme_path
@@ -334,6 +335,7 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
     vesktop_out = tmp_path / "custom-vesktop.css"
     cfg = Config(
         enable_plasma=False,
+        enable_flatpak_kde=False,
         enable_gtk4=False,
         enable_pywalfox=False,
         enable_emacs=True,
@@ -471,6 +473,7 @@ def test_default_targets_honors_ghostty_and_konsole_config(tmp_path: Path) -> No
     konsole_out = tmp_path / "Custom.colorscheme"
     cfg = Config(
         enable_plasma=False,
+        enable_flatpak_kde=False,
         enable_gtk4=False,
         enable_pywalfox=False,
         enable_emacs=False,
@@ -571,3 +574,166 @@ def test_daemon_only_applies_wallpaper_changes_when_auto_enabled(tmp_path: Path)
     ):
         daemon.handle_wallpaper_change()
         mock_apply.assert_called_once_with(str(wall1), mode="dark", config=daemon.config, auto_wallpaper=True)
+
+
+def test_flatpak_kde_target_applies_override_syncs_kdeglobals_and_emits_dbus(tmp_path: Path) -> None:
+    kdeglobals = tmp_path / "config" / "kdeglobals"
+    kdeglobals.parent.mkdir(parents=True)
+    kdeglobals.write_text("[General]\nColorScheme=Kameleon_B\n[Colors:Window]\nBackgroundNormal=30,30,46\n", encoding="utf-8")
+
+    overrides_path = tmp_path / "flatpak" / "overrides" / "global"
+    var_app_dir = tmp_path / "var" / "app"
+    target = FlatpakKdeTarget(
+        kdeglobals_path=kdeglobals,
+        overrides_path=overrides_path,
+        var_app_dir=var_app_dir,
+    )
+    renderer = TemplateRenderer()
+    palette = get_preset("catppuccin-mocha")
+    state = KameleonState()
+
+    calls: list[list[str]] = []
+
+    def fake_which(name: str) -> str | None:
+        return {
+            "flatpak": "/usr/bin/flatpak",
+            "dbus-send": "/usr/bin/dbus-send",
+            "gdbus": "/usr/bin/gdbus",
+        }.get(name)
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd[:2] == ["/usr/bin/flatpak", "list"]:
+            stdout = (
+                "org.kde.marknote\torg.kde.Platform/x86_64/6.11\n"
+                "org.qbittorrent.qBittorrent\torg.kde.Platform/x86_64/6.11\n"
+                "org.gnome.Epiphany\torg.gnome.Platform/x86_64/51\n"
+                "dev.vencord.Vesktop\torg.freedesktop.Platform/x86_64/26.08\n"
+            )
+            return subprocess.CompletedProcess(cmd, 0, stdout, "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.targets.flatpak_kde.shutil.which", side_effect=fake_which),
+        patch("kameleon.targets.flatpak_kde.subprocess.run", side_effect=fake_run),
+    ):
+        res = target.apply(palette, renderer, state)
+
+    assert res.applied is True
+    assert not res.warnings
+    assert "synced 2 KDE Flatpak app(s)" in res.message
+    assert "restart already-open KDE Flatpak apps once" in res.message
+
+    assert calls[0] == [
+        "/usr/bin/flatpak",
+        "override",
+        "--user",
+        "--nofilesystem=xdg-config/kdeglobals",
+        "--filesystem=xdg-data/color-schemes:ro",
+    ]
+    assert calls[1] == ["/usr/bin/flatpak", "list", "--app", "--columns=application,runtime"]
+    assert calls[2][0] == "/usr/bin/dbus-send"
+    assert "org.kde.KGlobalSettings.notifyChange" in calls[2]
+    assert calls[3][0] == "/usr/bin/gdbus"
+    assert "org.kde.kconfig.notify.ConfigChanged" in calls[3]
+
+    assert (var_app_dir / "org.kde.marknote" / "config" / "kdeglobals").read_text(encoding="utf-8") == kdeglobals.read_text(encoding="utf-8")
+    assert (var_app_dir / "org.qbittorrent.qBittorrent" / "config" / "kdeglobals").read_text(encoding="utf-8") == kdeglobals.read_text(encoding="utf-8")
+    assert not (var_app_dir / "org.gnome.Epiphany").exists()
+    assert not (var_app_dir / "dev.vencord.Vesktop").exists()
+
+
+def test_flatpak_kde_target_skips_override_when_already_configured(tmp_path: Path) -> None:
+    kdeglobals = tmp_path / "kdeglobals"
+    kdeglobals.write_text("[General]\nColorScheme=Kameleon_A\n", encoding="utf-8")
+
+    overrides_path = tmp_path / "overrides" / "global"
+    overrides_path.parent.mkdir(parents=True)
+    overrides_path.write_text(
+        "[Context]\nfilesystems=xdg-config/gtk-4.0:ro;!xdg-config/kdeglobals;xdg-data/color-schemes:ro;\n",
+        encoding="utf-8",
+    )
+    assert has_flatpak_kde_override(overrides_path) is True
+
+    var_app_dir = tmp_path / "var" / "app"
+    target = FlatpakKdeTarget(
+        kdeglobals_path=kdeglobals,
+        overrides_path=overrides_path,
+        var_app_dir=var_app_dir,
+    )
+    renderer = TemplateRenderer()
+    palette = get_preset("catppuccin-latte")
+    state = KameleonState()
+
+    calls: list[list[str]] = []
+
+    def fake_which(name: str) -> str | None:
+        return {"flatpak": "/usr/bin/flatpak", "dbus-send": "/usr/bin/dbus-send", "gdbus": "/usr/bin/gdbus"}.get(name)
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd[:2] == ["/usr/bin/flatpak", "list"]:
+            return subprocess.CompletedProcess(cmd, 0, "org.kde.kolourpaint\torg.kde.Platform/x86_64/6.11\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.targets.flatpak_kde.shutil.which", side_effect=fake_which),
+        patch("kameleon.targets.flatpak_kde.subprocess.run", side_effect=fake_run),
+    ):
+        res = target.apply(palette, renderer, state)
+
+    assert res.applied is True
+    assert not res.warnings
+    assert res.message == "synced 1 KDE Flatpak app(s)"
+    assert all(cmd[:2] != ["/usr/bin/flatpak", "override"] for cmd in calls)
+
+
+def test_flatpak_kde_target_handles_missing_flatpak_and_missing_kdeglobals(tmp_path: Path) -> None:
+    renderer = TemplateRenderer()
+    palette = get_preset("catppuccin-mocha")
+    state = KameleonState()
+
+    target = FlatpakKdeTarget(
+        kdeglobals_path=tmp_path / "missing-kdeglobals",
+        overrides_path=tmp_path / "overrides" / "global",
+        var_app_dir=tmp_path / "var" / "app",
+    )
+
+    with patch("kameleon.targets.flatpak_kde.shutil.which", return_value=None):
+        res_no_flatpak = target.apply(palette, renderer, state)
+    assert res_no_flatpak.applied is True
+    assert not res_no_flatpak.warnings
+    assert "skipped" in res_no_flatpak.message
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if cmd[:2] == ["/usr/bin/flatpak", "list"]:
+            return subprocess.CompletedProcess(cmd, 0, "org.kde.marknote\torg.kde.Platform/x86_64/6.11\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.targets.flatpak_kde.shutil.which", return_value="/usr/bin/flatpak"),
+        patch("kameleon.targets.flatpak_kde.subprocess.run", side_effect=fake_run),
+    ):
+        res_no_kdeglobals = target.apply(palette, renderer, state)
+    assert res_no_kdeglobals.applied is False
+    assert res_no_kdeglobals.warnings
+    assert "host kdeglobals missing" in res_no_kdeglobals.message
+
+
+def test_default_targets_honors_flatpak_kde_config() -> None:
+    cfg_enabled = Config(
+        enable_plasma=True,
+        enable_flatpak_kde=True,
+        enable_gtk4=False,
+        enable_pywalfox=False,
+        enable_emacs=False,
+        enable_vesktop=False,
+        enable_ghostty=False,
+        enable_konsole=False,
+    )
+    targets = default_targets(cfg_enabled)
+    assert [t.name for t in targets] == ["plasma", "flatpak-kde"]
+    assert isinstance(targets[1], FlatpakKdeTarget)
+
+    cfg_disabled = cfg_enabled.model_copy(update={"enable_flatpak_kde": False})
+    assert [t.name for t in default_targets(cfg_disabled)] == ["plasma"]

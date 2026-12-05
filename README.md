@@ -53,6 +53,7 @@ kameleon daemon install              # install & enable the systemd --user daemo
 | Target | Output Path | Live Reload | One-Time Setup |
 | --- | --- | --- | --- |
 | **KDE Plasma 6** | `~/.local/share/color-schemes/Kameleon_{A,B}.colors` | Automatic (`plasma-apply-colorscheme`) | None |
+| **Flatpak KDE** | `~/.var/app/<app-id>/config/kdeglobals` | Automatic (Flatpak override + D-Bus) | Automatic (restart open apps once) |
 | **GTK4** | `~/.config/gtk-4.0/gtk.css` | Automatic (`gsettings` color-scheme) | None |
 | **Firefox** | `~/.cache/wal/colors.json` | Automatic (`pywalfox`) | Install Pywalfox extension & CLI |
 | **Emacs / Doom** | `~/.config/doom/themes/kameleon-theme.el` (or Emacs themes dir) | Automatic (`emacsclient` if running) | Load `kameleon` theme in config |
