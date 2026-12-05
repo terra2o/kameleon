@@ -1,0 +1,32 @@
+{% set neutral_fg = "#f5f5f5" if mode == "dark" else "#181818" -%}
+{% set neutral_muted = "#b8b8b8" if mode == "dark" else "#4a4a4a" -%}
+{% set color0_val = m.background if mode == "dark" else "#181818" -%}
+{% set color7_val = "#f5f5f5" if mode == "dark" else m.surface -%}
+{% set color15_val = "#ffffff" if mode == "dark" else m.background -%}
+{
+    "wallpaper": {{ (palette.wallpaper or "None") | tojson }},
+    "alpha": "100",
+    "special": {
+        "background": {{ m.background | tojson }},
+        "foreground": {{ neutral_fg | tojson }},
+        "cursor": {{ m.primary | tojson }}
+    },
+    "colors": {
+        "color0": {{ color0_val | tojson }},
+        "color1": {{ m.primary | tojson }},
+        "color2": {{ m.secondary | tojson }},
+        "color3": {{ m.tertiary | tojson }},
+        "color4": {{ m.primary | tojson }},
+        "color5": {{ m.tertiary | tojson }},
+        "color6": {{ m.secondary | tojson }},
+        "color7": {{ color7_val | tojson }},
+        "color8": {{ neutral_muted | tojson }},
+        "color9": {{ m.error | tojson }},
+        "color10": {{ m.secondary | tojson }},
+        "color11": {{ m.tertiary | tojson }},
+        "color12": {{ m.primary | tojson }},
+        "color13": {{ m.tertiary | tojson }},
+        "color14": {{ m.secondary | tojson }},
+        "color15": {{ color15_val | tojson }}
+    }
+}

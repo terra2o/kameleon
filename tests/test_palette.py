@@ -1,0 +1,132 @@
+import pytest
+from pydantic import ValidationError
+
+from kameleon.schema import (
+    KameleonState,
+    hex_to_rgb,
+    hex_to_rgb_str,
+    hex_to_rgba_str,
+    normalize_hex,
+)
+from kameleon.sources.matugen import MatugenError, parse_matugen_json
+from kameleon.sources.presets import get_paired_preset, get_preset, list_presets
+
+
+def test_hex_normalization_and_conversions() -> None:
+    assert normalize_hex("#ABC") == "#aabbcc"
+    assert normalize_hex("1E1E2E") == "#1e1e2e"
+    assert hex_to_rgb("#1e1e2e") == (30, 30, 46)
+    assert hex_to_rgb_str("#1e1e2e") == "30,30,46"
+    assert hex_to_rgba_str("#1e1e2e", 0.25) == "rgba(30, 30, 46, 0.25)"
+
+    with pytest.raises(ValueError):
+        normalize_hex("not-a-color")
+
+
+def test_builtin_presets_load_into_unified_schema() -> None:
+    presets = {p.name: p for p in list_presets()}
+    assert "catppuccin-mocha" in presets
+    assert "catppuccin-latte" in presets
+
+    mocha = get_preset("catppuccin-mocha")
+    assert mocha.mode == "dark"
+    assert mocha.source == "preset"
+    assert mocha.material.background == "#1e1e2e"
+    assert mocha.material.primary == "#cba6f7"
+    assert mocha.ansi.color1 == "#f38ba8"
+
+    latte = get_preset("catppuccin-latte")
+    assert latte.mode == "light"
+    assert latte.material.background == "#eff1f5"
+    assert latte.material.primary == "#8839ef"
+
+    assert get_paired_preset("catppuccin-mocha", "light") == "catppuccin-latte"
+    assert get_paired_preset("catppuccin-latte", "dark") == "catppuccin-mocha"
+    assert get_paired_preset("catppuccin-mocha", "dark") == "catppuccin-mocha"
+
+
+def test_unknown_preset_raises_key_error() -> None:
+    with pytest.raises(KeyError):
+        get_preset("does-not-exist")
+
+
+def test_parse_matugen_v4_json_with_base16() -> None:
+    sample_v4 = {
+        "image": "/tmp/wall.png",
+        "mode": "dark",
+        "colors": {
+            "background": {"dark": {"color": "#151218"}, "light": {"color": "#fff7ff"}},
+            "on_background": {"dark": {"color": "#e7e0e8"}, "light": {"color": "#1d1b20"}},
+            "surface": {"dark": {"color": "#151218"}, "light": {"color": "#fff7ff"}},
+            "surface_container": {"dark": {"color": "#211e24"}, "light": {"color": "#f3ecf4"}},
+            "on_surface": {"dark": {"color": "#e7e0e8"}, "light": {"color": "#1d1b20"}},
+            "primary": {"dark": {"color": "#d6bbfb"}, "light": {"color": "#6b538c"}},
+            "on_primary": {"dark": {"color": "#3b255b"}, "light": {"color": "#ffffff"}},
+            "secondary": {"dark": {"color": "#cfc2da"}, "light": {"color": "#645a6f"}},
+            "tertiary": {"dark": {"color": "#f2b7c2"}, "light": {"color": "#80515c"}},
+            "outline": {"dark": {"color": "#958e99"}, "light": {"color": "#7b757f"}},
+            "error": {"dark": {"color": "#ffb4ab"}, "light": {"color": "#ba1a1a"}},
+        },
+        "base16": {
+            "base00": {"dark": {"color": "#151218"}, "light": {"color": "#ffffff"}},
+            "base03": {"dark": {"color": "#847793"}, "light": {"color": "#a399ae"}},
+            "base05": {"dark": {"color": "#c1bbc9"}, "light": {"color": "#655578"}},
+            "base07": {"dark": {"color": "#ffffff"}, "light": {"color": "#271141"}},
+            "base08": {"dark": {"color": "#ffb4ab"}, "light": {"color": "#ba1a1a"}},
+            "base09": {"dark": {"color": "#ff9e80"}, "light": {"color": "#c44500"}},
+            "base0a": {"dark": {"color": "#f9e2af"}, "light": {"color": "#df8e1d"}},
+            "base0b": {"dark": {"color": "#a6e3a1"}, "light": {"color": "#40a02b"}},
+            "base0c": {"dark": {"color": "#94e2d5"}, "light": {"color": "#179299"}},
+            "base0d": {"dark": {"color": "#89b4fa"}, "light": {"color": "#1e66f5"}},
+            "base0e": {"dark": {"color": "#d6bbfb"}, "light": {"color": "#6b538c"}},
+        },
+    }
+
+    dark_palette = parse_matugen_json(sample_v4, mode="dark")
+    assert dark_palette.mode == "dark"
+    assert dark_palette.source == "wallpaper"
+    assert dark_palette.material.background == "#151218"
+    assert dark_palette.material.primary == "#d6bbfb"
+    assert dark_palette.ansi.color0 == "#151218"
+    assert dark_palette.ansi.color1 == "#ffb4ab"
+    assert dark_palette.ansi.color4 == "#89b4fa"
+
+    light_palette = parse_matugen_json(sample_v4, mode="light")
+    assert light_palette.mode == "light"
+    assert light_palette.material.background == "#fff7ff"
+    assert light_palette.material.primary == "#6b538c"
+    assert light_palette.ansi.color0 == "#ffffff"
+
+
+def test_parse_matugen_v2_v3_json_synthesizes_ansi() -> None:
+    sample_v2 = {
+        "colors": {
+            "dark": {
+                "background": "#101418",
+                "on_background": "#e0e2e8",
+                "surface": "#101418",
+                "on_surface": "#e0e2e8",
+                "primary": "#9ccbfb",
+                "on_primary": "#003354",
+                "secondary": "#b8c8da",
+                "tertiary": "#d2bfe7",
+                "outline": "#8c9198",
+                "error": "#ffb4ab",
+            }
+        }
+    }
+
+    palette = parse_matugen_json(sample_v2, mode="dark", wallpaper="/tmp/bg.jpg")
+    assert palette.name == "wallpaper-bg"
+    assert palette.material.primary == "#9ccbfb"
+    assert palette.ansi.color0 == "#101418"
+    assert palette.ansi.color4 == "#9ccbfb"
+    assert len(palette.ansi.as_dict()) == 16
+
+
+def test_parse_matugen_invalid_payload_raises() -> None:
+    with pytest.raises(MatugenError):
+        parse_matugen_json({}, mode="dark")
+
+    with pytest.raises(ValidationError):
+        KameleonState(active_slot="C")  # type: ignore[arg-type]

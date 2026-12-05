@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Literal
+
+from kameleon.renderer import TemplateRenderer
+from kameleon.schema import (
+    Config,
+    KameleonState,
+    Palette,
+    ThemeMode,
+    load_config,
+    load_state,
+    save_state,
+)
+from kameleon.sources.matugen import extract_from_wallpaper
+from kameleon.sources.presets import get_paired_preset, get_preset
+from kameleon.targets.base import Target, TargetResult
+from kameleon.targets.gtk4 import Gtk4Target, sync_gsettings_color_scheme
+from kameleon.targets.plasma import PlasmaTarget
+from kameleon.targets.pywalfox import PywalfoxTarget
+
+
+def default_targets(config: Config) -> list[Target]:
+    targets: list[Target] = []
+    if config.enable_plasma:
+        targets.append(PlasmaTarget())
+    if config.enable_gtk4:
+        targets.append(Gtk4Target())
+    if config.enable_pywalfox:
+        targets.append(PywalfoxTarget())
+    return targets
+
+
+def apply_palette(
+    palette: Palette,
+    state: KameleonState | None = None,
+    config: Config | None = None,
+    targets: list[Target] | None = None,
+    state_path: Path | None = None,
+) -> tuple[KameleonState, list[TargetResult]]:
+    cfg = config or load_config()
+    current_state = state or load_state(state_path)
+    custom_dir = Path(cfg.templates_dir).expanduser() if cfg.templates_dir else None
+    renderer = TemplateRenderer(custom_templates_dir=custom_dir)
+
+    active_targets = targets if targets is not None else default_targets(cfg)
+    results: list[TargetResult] = []
+    for target in active_targets:
+        results.append(target.apply(palette, renderer, current_state))
+
+    current_state.source = palette.source
+    current_state.mode = palette.mode
+    if palette.source == "preset":
+        current_state.preset = palette.name
+    else:
+        current_state.preset = None
+        current_state.wallpaper = palette.wallpaper
+
+    save_state(current_state, state_path)
+    return current_state, results
+
+
+def apply_preset(
+    preset_name: str,
+    config: Config | None = None,
+    state_path: Path | None = None,
+    targets: list[Target] | None = None,
+) -> tuple[Palette, KameleonState, list[TargetResult]]:
+    palette = get_preset(preset_name)
+    state, results = apply_palette(
+        palette,
+        state=load_state(state_path),
+        config=config,
+        targets=targets,
+        state_path=state_path,
+    )
+    return palette, state, results
+
+
+def apply_wallpaper(
+    image_path: str | Path,
+    mode: ThemeMode | None = None,
+    config: Config | None = None,
+    state_path: Path | None = None,
+    targets: list[Target] | None = None,
+) -> tuple[Palette, KameleonState, list[TargetResult]]:
+    cfg = config or load_config()
+    current_state = load_state(state_path)
+    resolved_mode: ThemeMode = mode or current_state.mode
+    palette = extract_from_wallpaper(
+        image_path,
+        mode=resolved_mode,
+        scheme_type=cfg.matugen_scheme,
+    )
+    state, results = apply_palette(
+        palette,
+        state=current_state,
+        config=cfg,
+        targets=targets,
+        state_path=state_path,
+    )
+    return palette, state, results
+
+
+def apply_mode(
+    mode_arg: Literal["dark", "light", "toggle"],
+    config: Config | None = None,
+    state_path: Path | None = None,
+    targets: list[Target] | None = None,
+) -> tuple[Palette | None, KameleonState, list[TargetResult]]:
+    cfg = config or load_config()
+    current_state = load_state(state_path)
+    new_mode: ThemeMode = (
+        ("light" if current_state.mode == "dark" else "dark")
+        if mode_arg == "toggle"
+        else mode_arg
+    )
+
+    if current_state.source == "wallpaper" and current_state.wallpaper:
+        return apply_wallpaper(
+            current_state.wallpaper,
+            mode=new_mode,
+            config=cfg,
+            state_path=state_path,
+            targets=targets,
+        )
+
+    if current_state.source == "preset" and current_state.preset:
+        paired = get_paired_preset(current_state.preset, new_mode)
+        if paired:
+            return apply_preset(
+                paired,
+                config=cfg,
+                state_path=state_path,
+                targets=targets,
+            )
+
+    # fallback: no paired preset or wallpaper yet; update mode and sync gsettings
+    current_state.mode = new_mode
+    save_state(current_state, state_path)
+    warnings: list[str] = []
+    warn = sync_gsettings_color_scheme(new_mode)
+    if warn:
+        warnings.append(warn)
+    return None, current_state, [
+        TargetResult(
+            name="gsettings",
+            applied=warn is None,
+            message=f"set mode to {new_mode}",
+            warnings=warnings,
+        )
+    ]
