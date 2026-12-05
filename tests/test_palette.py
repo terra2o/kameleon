@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 from pydantic import ValidationError
 
+from kameleon.renderer import TemplateRenderer
 from kameleon.schema import (
     KameleonState,
     hex_to_rgb,
@@ -14,7 +15,7 @@ from kameleon.schema import (
     normalize_hex,
 )
 from kameleon.sources.matugen import MatugenError, extract_from_wallpaper, parse_matugen_json
-from kameleon.sources.presets import get_paired_preset, get_preset, list_presets
+from kameleon.sources.presets import BUILTIN_PRESETS, get_paired_preset, get_preset, list_presets
 
 
 def test_hex_normalization_and_conversions() -> None:
@@ -48,6 +49,76 @@ def test_builtin_presets_load_into_unified_schema() -> None:
     assert get_paired_preset("catppuccin-mocha", "light") == "catppuccin-latte"
     assert get_paired_preset("catppuccin-latte", "dark") == "catppuccin-mocha"
     assert get_paired_preset("catppuccin-mocha", "dark") == "catppuccin-mocha"
+
+
+def _relative_luminance(hex_color: str) -> float:
+    def _channel(c: int) -> float:
+        s = c / 255.0
+        return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
+
+    r, g, b = hex_to_rgb(hex_color)
+    return 0.2126 * _channel(r) + 0.7152 * _channel(g) + 0.0722 * _channel(b)
+
+
+def _contrast_ratio(c1: str, c2: str) -> float:
+    l1 = _relative_luminance(c1)
+    l2 = _relative_luminance(c2)
+    lighter, darker = max(l1, l2), min(l1, l2)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def test_all_24_builtin_presets_pairing_contrast_and_templates() -> None:
+    assert len(BUILTIN_PRESETS) == 24
+    builtin_meta = {p.name: p for p in list_presets() if p.builtin}
+    assert len(builtin_meta) == 24
+
+    dark_presets = [p for p in builtin_meta.values() if p.mode == "dark"]
+    light_presets = [p for p in builtin_meta.values() if p.mode == "light"]
+    assert len(dark_presets) == 12
+    assert len(light_presets) == 12
+
+    renderer = TemplateRenderer()
+    templates = [
+        "plasma.colors.j2",
+        "gtk4.css.j2",
+        "pywal.json.j2",
+        "emacs-theme.el.j2",
+        "vesktop.theme.css.j2",
+        "ghostty.conf.j2",
+        "konsole.colorscheme.j2",
+    ]
+
+    for name, meta in builtin_meta.items():
+        # symmetric dark/light pairing
+        assert meta.paired_preset is not None, f"{name} is missing paired_preset"
+        assert meta.paired_preset in builtin_meta, f"{name} paired_preset {meta.paired_preset!r} not found"
+        paired = builtin_meta[meta.paired_preset]
+        assert paired.mode != meta.mode, f"{name} and {paired.name} have the same mode"
+        assert paired.paired_preset == name, f"asymmetric pairing between {name} and {paired.name}"
+
+        opposite = "light" if meta.mode == "dark" else "dark"
+        assert get_paired_preset(name, opposite) == paired.name
+        assert get_paired_preset(name, meta.mode) == name
+
+        # schema validation and contrast checks
+        palette = get_preset(name)
+        assert palette.name == name
+        assert palette.mode == meta.mode
+        assert len(palette.ansi.as_dict()) == 16
+
+        bg_ratio = _contrast_ratio(palette.material.background, palette.material.on_background)
+        assert bg_ratio >= 4.5, f"{name} background/on_background contrast too low: {bg_ratio:.2f}"
+
+        surf_ratio = _contrast_ratio(palette.material.surface, palette.material.on_surface)
+        assert surf_ratio >= 4.5, f"{name} surface/on_surface contrast too low: {surf_ratio:.2f}"
+
+        prim_ratio = _contrast_ratio(palette.material.primary, palette.material.on_primary)
+        assert prim_ratio >= 3.0, f"{name} primary/on_primary contrast too low: {prim_ratio:.2f}"
+
+        # render smoke test for every target template
+        for tpl in templates:
+            rendered = renderer.render(tpl, palette, scheme_name="Kameleon_A")
+            assert rendered.strip(), f"{name} rendered empty output for {tpl}"
 
 
 def test_unknown_preset_raises_key_error() -> None:

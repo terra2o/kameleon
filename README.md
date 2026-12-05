@@ -5,7 +5,7 @@ CLI and background theme daemon for KDE Plasma 6. `kameleon` applies consistent 
 ## Features
 
 - **Dynamic wallpaper theming**: Extracts Material You + ANSI palettes from any image or your active KDE Plasma wallpaper using `matugen`.
-- **Static presets & dark/light pairing**: Ships with built-in `catppuccin-mocha` and `catppuccin-latte` presets and supports custom JSON presets.
+- **Static presets & dark/light pairing**: Ships with 12 built-in color scheme families (24 paired dark/light presets) and supports custom JSON presets.
 - **Background wallpaper daemon**: Watches Plasma's wallpaper config (`plasma-org.kde.plasma.desktop-appletsrc`) and updates your theme automatically when `auto-wallpaper` is enabled.
 - **Customizable templates**: Every target is rendered with Jinja2 and can be overridden with your own templates.
 
@@ -47,6 +47,25 @@ kameleon auto toggle                 # toggle automatic Plasma wallpaper syncing
 kameleon status                      # show active source, mode, and daemon status
 kameleon daemon install              # install & enable the systemd --user daemon
 ```
+
+## Built-in Color Schemes
+
+`kameleon` includes 12 pre-made color scheme families with paired dark and light variants (24 presets total). All built-in pairs support `kameleon mode toggle`:
+
+| Scheme | Dark Preset | Light Preset |
+| --- | --- | --- |
+| **Catppuccin** | `catppuccin-mocha` | `catppuccin-latte` |
+| **Gruvbox** | `gruvbox-dark` | `gruvbox-light` |
+| **Tokyo Night** | `tokyo-night` | `tokyo-night-day` |
+| **Rose Pine** | `rose-pine` | `rose-pine-dawn` |
+| **Nord** | `nord-dark` | `nord-light` |
+| **Dracula** | `dracula` | `dracula-light` |
+| **Solarized** | `solarized-dark` | `solarized-light` |
+| **Everforest** | `everforest-dark` | `everforest-light` |
+| **Kanagawa** | `kanagawa-wave` | `kanagawa-lotus` |
+| **One** | `one-dark` | `one-light` |
+| **Flexoki** | `flexoki-dark` | `flexoki-light` |
+| **Ayu** | `ayu-dark` | `ayu-light` |
 
 ## Supported Targets
 

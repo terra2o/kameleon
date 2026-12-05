@@ -191,10 +191,14 @@ def cmd_status() -> None:
 def cmd_list() -> None:
     """List available color presets."""
     presets = list_presets()
+    name_width = max((len(item.name) for item in presets), default=0)
+    display_width = max((len(item.display_name) for item in presets), default=0)
+    name_col = max(20, name_width + 2)
+    display_col = max(20, display_width + 2)
     for item in presets:
         origin = "built-in" if item.builtin else "custom"
         pair = f", pair={item.paired_preset}" if item.paired_preset else ""
-        typer.echo(f"  {item.name:<20} {item.display_name:<20} ({item.mode}, {origin}{pair})")
+        typer.echo(f"  {item.name:<{name_col}} {item.display_name:<{display_col}} ({item.mode}, {origin}{pair})")
 
 
 @daemon_app.callback()

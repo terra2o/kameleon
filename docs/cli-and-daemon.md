@@ -14,11 +14,12 @@ kameleon list
 
 ### `kameleon preset <name>`
 
-Applies a static color preset across all enabled targets.
+Applies a static color preset across all enabled targets (`kameleon` ships with 12 built-in dark/light pairs, 24 presets total).
 
 ```bash
 kameleon preset catppuccin-mocha
-kameleon preset catppuccin-latte
+kameleon preset gruvbox-dark
+kameleon preset tokyo-night-day
 ```
 
 > Switching to a static preset automatically disables `auto-wallpaper` so the background daemon won't immediately overwrite your chosen preset when Plasma's wallpaper changes.
