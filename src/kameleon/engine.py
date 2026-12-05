@@ -16,9 +16,11 @@ from kameleon.schema import (
 from kameleon.sources.matugen import extract_from_wallpaper
 from kameleon.sources.presets import get_paired_preset, get_preset
 from kameleon.targets.base import Target, TargetResult
+from kameleon.targets.emacs import EmacsTarget
 from kameleon.targets.gtk4 import Gtk4Target, sync_gsettings_color_scheme
 from kameleon.targets.plasma import PlasmaTarget
 from kameleon.targets.pywalfox import PywalfoxTarget
+from kameleon.targets.vesktop import VesktopTarget
 
 
 def default_targets(config: Config) -> list[Target]:
@@ -29,6 +31,12 @@ def default_targets(config: Config) -> list[Target]:
         targets.append(Gtk4Target())
     if config.enable_pywalfox:
         targets.append(PywalfoxTarget())
+    if config.enable_emacs:
+        emacs_path = Path(config.emacs_theme_path) if config.emacs_theme_path else None
+        targets.append(EmacsTarget(theme_path=emacs_path))
+    if config.enable_vesktop:
+        vesktop_path = Path(config.vesktop_theme_path) if config.vesktop_theme_path else None
+        targets.append(VesktopTarget(theme_path=vesktop_path))
     return targets
 
 

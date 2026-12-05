@@ -4,13 +4,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 from kameleon.daemon import install_systemd_service
-from kameleon.engine import apply_mode, apply_preset
+from kameleon.engine import apply_mode, apply_preset, default_targets
 from kameleon.renderer import TemplateRenderer
 from kameleon.schema import Config, KameleonState, load_state
 from kameleon.sources.presets import get_preset
+from kameleon.targets.emacs import EmacsTarget, resolve_emacs_theme_path
 from kameleon.targets.gtk4 import Gtk4Target
 from kameleon.targets.plasma import PlasmaTarget
 from kameleon.targets.pywalfox import PywalfoxTarget
+from kameleon.targets.vesktop import VesktopTarget, resolve_vesktop_theme_path
 
 
 def test_plasma_ab_slot_toggling_and_file_render(tmp_path: Path) -> None:
@@ -166,3 +168,180 @@ def test_systemd_unit_install_without_enable(tmp_path: Path) -> None:
     content = unit_path.read_text(encoding="utf-8")
     assert "ExecStart=" in content
     assert "kameleon" in content
+
+
+def test_emacs_target_renders_valid_theme_and_reloads(tmp_path: Path) -> None:
+    theme_file = tmp_path / "emacs" / "themes" / "kameleon-theme.el"
+    target = EmacsTarget(theme_path=theme_file)
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "t\n", "")
+
+    with (
+        patch("kameleon.targets.emacs.shutil.which", return_value="/usr/bin/emacsclient"),
+        patch("kameleon.targets.emacs.subprocess.run", side_effect=fake_run),
+    ):
+        res_dark = target.apply(get_preset("catppuccin-mocha"), renderer, state)
+        assert res_dark.applied is True
+        assert not res_dark.warnings
+        assert len(calls) == 1
+        assert calls[0][0] == "/usr/bin/emacsclient"
+        assert calls[0][1] == "--eval"
+        assert "when (boundp 'doom-theme) (setq doom-theme 'kameleon)" in calls[0][2]
+        assert "mapc #'disable-theme custom-enabled-themes" in calls[0][2]
+        assert "load-theme 'kameleon t" in calls[0][2]
+        assert "treemacs--setup-icon-background-colors" in calls[0][2]
+        assert "centaur-tabs-headline-match" in calls[0][2]
+
+        dark_el = theme_file.read_text(encoding="utf-8")
+        assert "(deftheme kameleon" in dark_el
+        assert '(bg "#1e1e2e")' in dark_el
+        assert '(primary "#cba6f7")' in dark_el
+        assert "`(treemacs-window-background-face" in dark_el
+        assert "`(tab-line-tab-current" in dark_el
+        assert "`(centaur-tabs-selected" in dark_el
+        assert "'(frame-background-mode 'dark)" in dark_el
+        assert "(provide-theme 'kameleon)" in dark_el
+        assert dark_el.count("(") == dark_el.count(")")
+
+        res_light = target.apply(get_preset("catppuccin-latte"), renderer, state)
+        assert res_light.applied is True
+        light_el = theme_file.read_text(encoding="utf-8")
+        assert '(bg "#eff1f5")' in light_el
+        assert "'(frame-background-mode 'light)" in light_el
+        assert light_el.count("(") == light_el.count(")")
+
+
+def test_emacs_target_handles_missing_server_and_binary_gracefully(tmp_path: Path) -> None:
+    theme_file = tmp_path / "kameleon-theme.el"
+    target = EmacsTarget(theme_path=theme_file)
+    renderer = TemplateRenderer()
+    palette = get_preset("catppuccin-mocha")
+    state = KameleonState()
+
+    with patch("kameleon.targets.emacs.shutil.which", return_value=None):
+        res_no_bin = target.apply(palette, renderer, state)
+        assert res_no_bin.applied is True
+        assert not res_no_bin.warnings
+        assert theme_file.is_file()
+
+    def fake_no_server(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            cmd,
+            1,
+            "",
+            "emacsclient: can't find socket; have you started the server?",
+        )
+
+    with (
+        patch("kameleon.targets.emacs.shutil.which", return_value="/usr/bin/emacsclient"),
+        patch("kameleon.targets.emacs.subprocess.run", side_effect=fake_no_server),
+    ):
+        res_no_srv = target.apply(palette, renderer, state)
+        assert res_no_srv.applied is True
+        assert not res_no_srv.warnings
+        assert "no active Emacs server" in res_no_srv.message
+
+
+def test_emacs_path_resolution(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    xdg = home / ".config"
+
+    # defaults to xdg when neither exists
+    assert resolve_emacs_theme_path(home=home, xdg_config_home=xdg) == xdg / "emacs" / "themes" / "kameleon-theme.el"
+
+    # uses ~/.emacs.d if only legacy dir exists
+    (home / ".emacs.d").mkdir(parents=True)
+    assert resolve_emacs_theme_path(home=home, xdg_config_home=xdg) == home / ".emacs.d" / "themes" / "kameleon-theme.el"
+
+    # prefers ~/.config/emacs when present
+    (xdg / "emacs").mkdir(parents=True)
+    assert resolve_emacs_theme_path(home=home, xdg_config_home=xdg) == xdg / "emacs" / "themes" / "kameleon-theme.el"
+
+    # prefers ~/.doom.d over vanilla emacs when present
+    (home / ".doom.d").mkdir(parents=True)
+    assert resolve_emacs_theme_path(home=home, xdg_config_home=xdg) == home / ".doom.d" / "themes" / "kameleon-theme.el"
+
+    # prefers ~/.config/doom over ~/.doom.d when present
+    (xdg / "doom").mkdir(parents=True)
+    assert resolve_emacs_theme_path(home=home, xdg_config_home=xdg) == xdg / "doom" / "themes" / "kameleon-theme.el"
+
+    # explicit override always wins
+    custom = tmp_path / "custom.el"
+    assert resolve_emacs_theme_path(override=custom, home=home, xdg_config_home=xdg) == custom
+
+
+def test_vesktop_target_renders_css_for_dark_and_light(tmp_path: Path) -> None:
+    theme_file = tmp_path / "vesktop" / "themes" / "kameleon.theme.css"
+    target = VesktopTarget(theme_path=theme_file)
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    res_dark = target.apply(get_preset("catppuccin-mocha"), renderer, state)
+    assert res_dark.applied is True
+    assert not res_dark.warnings
+    dark_css = theme_file.read_text(encoding="utf-8")
+    assert "@name Kameleon" in dark_css
+    assert "color-scheme: dark;" in dark_css
+    assert "--background-primary: #1e1e2e;" in dark_css
+    assert "--bg-base-primary: #1e1e2e;" in dark_css
+    assert "--text-primary: #f2f2f2;" in dark_css
+    assert "--mention-foreground: #eeddff;" in dark_css
+    assert "--brand-260: #eeddff;" in dark_css
+    assert "--brand-500: #cba6f7;" in dark_css
+    assert "--background-modifier-hover: rgba(" in dark_css
+
+    res_light = target.apply(get_preset("catppuccin-latte"), renderer, state)
+    assert res_light.applied is True
+    light_css = theme_file.read_text(encoding="utf-8")
+    assert "color-scheme: light;" in light_css
+    assert "--background-primary: #eff1f5;" in light_css
+    assert "--text-primary: #181818;" in light_css
+    assert "--mention-foreground: #3c1275;" in light_css
+    assert "--brand-260: #3c1275;" in light_css
+    assert "--brand-500: #8839ef;" in light_css
+
+
+def test_vesktop_path_resolution(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    xdg = home / ".config"
+
+    # defaults to native xdg path when neither exists
+    assert resolve_vesktop_theme_path(home=home, xdg_config_home=xdg) == xdg / "vesktop" / "themes" / "kameleon.theme.css"
+
+    # detects flatpak install if native dir is absent
+    flatpak = home / ".var" / "app" / "dev.vencord.Vesktop" / "config" / "vesktop"
+    flatpak.mkdir(parents=True)
+    assert resolve_vesktop_theme_path(home=home, xdg_config_home=xdg) == flatpak / "themes" / "kameleon.theme.css"
+
+    # prefers native xdg dir when present
+    (xdg / "vesktop").mkdir(parents=True)
+    assert resolve_vesktop_theme_path(home=home, xdg_config_home=xdg) == xdg / "vesktop" / "themes" / "kameleon.theme.css"
+
+    custom = tmp_path / "custom.css"
+    assert resolve_vesktop_theme_path(override=custom, home=home, xdg_config_home=xdg) == custom
+
+
+def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None:
+    emacs_out = tmp_path / "custom-emacs.el"
+    vesktop_out = tmp_path / "custom-vesktop.css"
+    cfg = Config(
+        enable_plasma=False,
+        enable_gtk4=False,
+        enable_pywalfox=False,
+        enable_emacs=True,
+        enable_vesktop=True,
+        emacs_theme_path=str(emacs_out),
+        vesktop_theme_path=str(vesktop_out),
+    )
+    targets = default_targets(cfg)
+    assert [t.name for t in targets] == ["emacs", "vesktop"]
+    assert isinstance(targets[0], EmacsTarget)
+    assert targets[0].theme_path == emacs_out
+    assert isinstance(targets[1], VesktopTarget)
+    assert targets[1].theme_path == vesktop_out

@@ -146,6 +146,10 @@ class Config(BaseModel):
     enable_plasma: bool = True
     enable_gtk4: bool = True
     enable_pywalfox: bool = True
+    enable_emacs: bool = True
+    enable_vesktop: bool = True
+    emacs_theme_path: str | None = None
+    vesktop_theme_path: str | None = None
     templates_dir: str | None = None
 
 
