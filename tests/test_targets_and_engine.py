@@ -9,7 +9,9 @@ from kameleon.renderer import TemplateRenderer
 from kameleon.schema import Config, KameleonState, load_state, save_state
 from kameleon.sources.presets import get_preset
 from kameleon.targets.emacs import EmacsTarget, resolve_emacs_theme_path
+from kameleon.targets.ghostty import GhosttyTarget, resolve_ghostty_theme_path
 from kameleon.targets.gtk4 import Gtk4Target
+from kameleon.targets.konsole import KonsoleTarget, resolve_konsole_scheme_path
 from kameleon.targets.plasma import PlasmaTarget
 from kameleon.targets.pywalfox import PywalfoxTarget
 from kameleon.targets.vesktop import VesktopTarget, resolve_vesktop_theme_path
@@ -336,6 +338,8 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
         enable_pywalfox=False,
         enable_emacs=True,
         enable_vesktop=True,
+        enable_ghostty=False,
+        enable_konsole=False,
         emacs_theme_path=str(emacs_out),
         vesktop_theme_path=str(vesktop_out),
     )
@@ -345,6 +349,143 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
     assert targets[0].theme_path == emacs_out
     assert isinstance(targets[1], VesktopTarget)
     assert targets[1].theme_path == vesktop_out
+
+
+def test_ghostty_target_renders_theme_and_reloads(tmp_path: Path) -> None:
+    theme_file = tmp_path / "ghostty" / "themes" / "kameleon"
+    target = GhosttyTarget(theme_path=theme_file)
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.targets.ghostty.shutil.which", return_value="/usr/bin/pkill"),
+        patch("kameleon.targets.ghostty.subprocess.run", side_effect=fake_run),
+    ):
+        res_dark = target.apply(get_preset("catppuccin-mocha"), renderer, state)
+        assert res_dark.applied is True
+        assert not res_dark.warnings
+        assert calls == [["/usr/bin/pkill", "-USR2", "-x", "ghostty"]]
+
+        dark_conf = theme_file.read_text(encoding="utf-8")
+        assert "background = #1e1e2e" in dark_conf
+        assert "foreground = #cdd6f4" in dark_conf
+        assert "cursor-color = #cba6f7" in dark_conf
+        assert "cursor-text = #11111b" in dark_conf
+        assert "selection-background = #453459" in dark_conf
+        assert "selection-foreground = #eeddff" in dark_conf
+        assert "palette = 0=#45475a" in dark_conf
+        assert "palette = 1=#f38ba8" in dark_conf
+        assert "palette = 15=#a6adc8" in dark_conf
+
+        res_light = target.apply(get_preset("catppuccin-latte"), renderer, state)
+        assert res_light.applied is True
+        light_conf = theme_file.read_text(encoding="utf-8")
+        assert "background = #eff1f5" in light_conf
+        assert "foreground = #4c4f69" in light_conf
+        assert "cursor-color = #8839ef" in light_conf
+        assert "palette = 0=#5c5f77" in light_conf
+        assert "palette = 15=#bcc0cc" in light_conf
+
+
+def test_ghostty_target_handles_not_running_and_missing_pkill(tmp_path: Path) -> None:
+    theme_file = tmp_path / "kameleon"
+    target = GhosttyTarget(theme_path=theme_file)
+    renderer = TemplateRenderer()
+    palette = get_preset("catppuccin-mocha")
+    state = KameleonState()
+
+    with patch("kameleon.targets.ghostty.shutil.which", return_value=None):
+        res_no_bin = target.apply(palette, renderer, state)
+        assert res_no_bin.applied is True
+        assert not res_no_bin.warnings
+        assert theme_file.is_file()
+
+    def fake_not_running(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 1, "", "")
+
+    with (
+        patch("kameleon.targets.ghostty.shutil.which", return_value="/usr/bin/pkill"),
+        patch("kameleon.targets.ghostty.subprocess.run", side_effect=fake_not_running),
+    ):
+        res_not_running = target.apply(palette, renderer, state)
+        assert res_not_running.applied is True
+        assert not res_not_running.warnings
+        assert "Ghostty not running" in res_not_running.message
+
+
+def test_ghostty_path_resolution(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    xdg = home / ".config"
+
+    assert resolve_ghostty_theme_path(home=home, xdg_config_home=xdg) == xdg / "ghostty" / "themes" / "kameleon"
+
+    custom = tmp_path / "custom-ghostty"
+    assert resolve_ghostty_theme_path(override=custom, home=home, xdg_config_home=xdg) == custom
+
+
+def test_konsole_target_renders_colorscheme_for_dark_and_light(tmp_path: Path) -> None:
+    scheme_file = tmp_path / "konsole" / "Kameleon.colorscheme"
+    target = KonsoleTarget(scheme_path=scheme_file)
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    res_dark = target.apply(get_preset("catppuccin-mocha"), renderer, state)
+    assert res_dark.applied is True
+    assert not res_dark.warnings
+    dark_scheme = scheme_file.read_text(encoding="utf-8")
+    assert "[Background]\nColor=30,30,46" in dark_scheme
+    assert "[Foreground]\nColor=205,214,244" in dark_scheme
+    assert "[Color0]\nColor=69,71,90" in dark_scheme
+    assert "[Color0Intense]\nColor=88,91,112" in dark_scheme
+    assert "[Color1]\nColor=243,139,168" in dark_scheme
+    assert "[Color7Intense]\nColor=166,173,200" in dark_scheme
+    assert "Description=Kameleon" in dark_scheme
+
+    res_light = target.apply(get_preset("catppuccin-latte"), renderer, state)
+    assert res_light.applied is True
+    light_scheme = scheme_file.read_text(encoding="utf-8")
+    assert "[Background]\nColor=239,241,245" in light_scheme
+    assert "[Foreground]\nColor=76,79,105" in light_scheme
+    assert "[Color0]\nColor=92,95,119" in light_scheme
+    assert "[Color7Intense]\nColor=188,192,204" in light_scheme
+
+
+def test_konsole_path_resolution(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    data = home / ".local" / "share"
+
+    assert resolve_konsole_scheme_path(home=home, xdg_data_home=data) == data / "konsole" / "Kameleon.colorscheme"
+
+    custom = tmp_path / "Custom.colorscheme"
+    assert resolve_konsole_scheme_path(override=custom, home=home, xdg_data_home=data) == custom
+
+
+def test_default_targets_honors_ghostty_and_konsole_config(tmp_path: Path) -> None:
+    ghostty_out = tmp_path / "custom-ghostty"
+    konsole_out = tmp_path / "Custom.colorscheme"
+    cfg = Config(
+        enable_plasma=False,
+        enable_gtk4=False,
+        enable_pywalfox=False,
+        enable_emacs=False,
+        enable_vesktop=False,
+        enable_ghostty=True,
+        enable_konsole=True,
+        ghostty_theme_path=str(ghostty_out),
+        konsole_scheme_path=str(konsole_out),
+    )
+    targets = default_targets(cfg)
+    assert [t.name for t in targets] == ["ghostty", "konsole"]
+    assert isinstance(targets[0], GhosttyTarget)
+    assert targets[0].theme_path == ghostty_out
+    assert isinstance(targets[1], KonsoleTarget)
+    assert targets[1].scheme_path == konsole_out
 
 
 def test_auto_wallpaper_toggle_and_preset_disables_auto(tmp_path: Path) -> None:

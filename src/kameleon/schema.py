@@ -150,8 +150,12 @@ class Config(BaseModel):
     enable_pywalfox: bool = True
     enable_emacs: bool = True
     enable_vesktop: bool = True
+    enable_ghostty: bool = True
+    enable_konsole: bool = True
     emacs_theme_path: str | None = None
     vesktop_theme_path: str | None = None
+    ghostty_theme_path: str | None = None
+    konsole_scheme_path: str | None = None
     templates_dir: str | None = None
 
 

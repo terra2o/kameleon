@@ -17,7 +17,9 @@ from kameleon.sources.matugen import extract_from_wallpaper
 from kameleon.sources.presets import get_paired_preset, get_preset
 from kameleon.targets.base import Target, TargetResult
 from kameleon.targets.emacs import EmacsTarget
+from kameleon.targets.ghostty import GhosttyTarget
 from kameleon.targets.gtk4 import Gtk4Target, sync_gsettings_color_scheme
+from kameleon.targets.konsole import KonsoleTarget
 from kameleon.targets.plasma import PlasmaTarget
 from kameleon.targets.pywalfox import PywalfoxTarget
 from kameleon.targets.vesktop import VesktopTarget
@@ -37,6 +39,12 @@ def default_targets(config: Config) -> list[Target]:
     if config.enable_vesktop:
         vesktop_path = Path(config.vesktop_theme_path) if config.vesktop_theme_path else None
         targets.append(VesktopTarget(theme_path=vesktop_path))
+    if config.enable_ghostty:
+        ghostty_path = Path(config.ghostty_theme_path) if config.ghostty_theme_path else None
+        targets.append(GhosttyTarget(theme_path=ghostty_path))
+    if config.enable_konsole:
+        konsole_path = Path(config.konsole_scheme_path) if config.konsole_scheme_path else None
+        targets.append(KonsoleTarget(scheme_path=konsole_path))
     return targets
 
 

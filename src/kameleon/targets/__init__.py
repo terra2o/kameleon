@@ -1,6 +1,8 @@
 from kameleon.targets.base import Target, TargetResult
 from kameleon.targets.emacs import EmacsTarget
+from kameleon.targets.ghostty import GhosttyTarget
 from kameleon.targets.gtk4 import Gtk4Target
+from kameleon.targets.konsole import KonsoleTarget
 from kameleon.targets.plasma import PlasmaTarget
 from kameleon.targets.pywalfox import PywalfoxTarget
 from kameleon.targets.vesktop import VesktopTarget
@@ -13,4 +15,6 @@ __all__ = [
     "PywalfoxTarget",
     "EmacsTarget",
     "VesktopTarget",
+    "GhosttyTarget",
+    "KonsoleTarget",
 ]
