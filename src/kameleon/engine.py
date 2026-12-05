@@ -20,6 +20,7 @@ from kameleon.targets.emacs import EmacsTarget
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget
 from kameleon.targets.ghostty import GhosttyTarget
 from kameleon.targets.gtk4 import Gtk4Target, sync_gsettings_color_scheme
+from kameleon.targets.kate import KateTarget
 from kameleon.targets.konsole import KonsoleTarget
 from kameleon.targets.plasma import PlasmaTarget
 from kameleon.targets.pywalfox import PywalfoxTarget
@@ -48,6 +49,9 @@ def default_targets(config: Config) -> list[Target]:
     if config.enable_konsole:
         konsole_path = Path(config.konsole_scheme_path) if config.konsole_scheme_path else None
         targets.append(KonsoleTarget(scheme_path=konsole_path))
+    if config.enable_kate:
+        kate_path = Path(config.kate_theme_path) if config.kate_theme_path else None
+        targets.append(KateTarget(theme_path=kate_path))
     return targets
 
 

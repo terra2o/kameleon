@@ -153,10 +153,12 @@ class Config(BaseModel):
     enable_vesktop: bool = True
     enable_ghostty: bool = True
     enable_konsole: bool = True
+    enable_kate: bool = True
     emacs_theme_path: str | None = None
     vesktop_theme_path: str | None = None
     ghostty_theme_path: str | None = None
     konsole_scheme_path: str | None = None
+    kate_theme_path: str | None = None
     templates_dir: str | None = None
 
 

@@ -86,6 +86,7 @@ def test_all_24_builtin_presets_pairing_contrast_and_templates() -> None:
         "vesktop.theme.css.j2",
         "ghostty.conf.j2",
         "konsole.colorscheme.j2",
+        "kate.theme.j2",
     ]
 
     for name, meta in builtin_meta.items():
@@ -119,6 +120,8 @@ def test_all_24_builtin_presets_pairing_contrast_and_templates() -> None:
         for tpl in templates:
             rendered = renderer.render(tpl, palette, scheme_name="Kameleon_A")
             assert rendered.strip(), f"{name} rendered empty output for {tpl}"
+            if tpl.endswith(".json.j2") or tpl == "kate.theme.j2":
+                json.loads(rendered)
 
 
 def test_unknown_preset_raises_key_error() -> None:

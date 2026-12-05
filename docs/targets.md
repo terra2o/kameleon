@@ -128,3 +128,18 @@ If `pywalfox` is not found in `PATH`, `kameleon` still writes `~/.cache/wal/colo
      [Appearance]
      ColorScheme=Kameleon
      ```
+
+---
+
+## Kate / KSyntaxHighlighting
+
+- **Config toggle**: `enable_kate` (default: `true`)
+- **Path override**: `kate_theme_path`
+- **Output path**:
+  1. `$XDG_DATA_HOME/org.kde.syntax-highlighting/themes/kameleon.theme` (native install, default `~/.local/share/org.kde.syntax-highlighting/themes/kameleon.theme`)
+  2. `~/.var/app/org.kde.kate/data/org.kde.syntax-highlighting/themes/kameleon.theme` (Flatpak install, used automatically when the native `org.kde.syntax-highlighting` directory is absent)
+- **Live reload**: New Kate instances (or re-selecting **Kameleon** in settings) pick up the updated colors. `KTextEditor` does not watch `.theme` files on disk for live updates.
+- **One-time manual setup**:
+  1. Run `kameleon` once (e.g. `kameleon preset catppuccin-mocha`) so `kameleon.theme` is created.
+  2. In Kate, open **Settings -> Color Theme** (or **Settings -> Configure Kate -> Color Themes**) and select **Kameleon**.
+  3. Because the theme uses KDE's `KSyntaxHighlighting` format, it is also available in KWrite, KDevelop, and other `KTextEditor`-based apps.

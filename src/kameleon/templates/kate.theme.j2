@@ -1,0 +1,174 @@
+{
+    "metadata": {
+        "name": "Kameleon",
+        "revision": 1,
+        "license": "GPL-3.0-or-later"
+    },
+    "editor-colors": {
+        "BackgroundColor": "{{ m.background }}",
+        "BracketMatching": "{{ m.surface_container_highest }}",
+        "CodeFolding": "{{ m.surface_container_high }}",
+        "CurrentLine": "{{ m.surface_container_low }}",
+        "CurrentLineNumber": "{{ m.primary }}",
+        "IconBorder": "{{ m.surface_dim }}",
+        "IndentationLine": "{{ m.outline_variant }}",
+        "LineNumbers": "{{ m.outline }}",
+        "MarkBookmark": "{{ ansi.color4 }}",
+        "MarkBreakpointActive": "{{ m.error }}",
+        "MarkBreakpointDisabled": "{{ m.outline }}",
+        "MarkBreakpointReached": "{{ ansi.color3 }}",
+        "MarkError": "{{ m.error }}",
+        "MarkExecution": "{{ ansi.color2 }}",
+        "MarkWarning": "{{ ansi.color3 }}",
+        "ModifiedLines": "{{ ansi.color3 }}",
+        "ReplaceHighlight": "{{ m.tertiary_container }}",
+        "SavedLines": "{{ ansi.color2 }}",
+        "SearchHighlight": "{{ m.secondary_container }}",
+        "Separator": "{{ m.outline_variant }}",
+        "SpellChecking": "{{ m.error }}",
+        "TabMarker": "{{ m.outline_variant }}",
+        "TemplateBackground": "{{ m.surface_container }}",
+        "TemplateFocusedPlaceholder": "{{ m.primary_container }}",
+        "TemplatePlaceholder": "{{ m.secondary_container }}",
+        "TemplateReadOnlyPlaceholder": "{{ m.surface_container_high }}",
+        "TextSelection": "{{ m.primary_container }}",
+        "WordWrapMarker": "{{ m.outline_variant }}"
+    },
+    "text-styles": {
+        "Alert": {
+            "background-color": "{{ m.error_container }}",
+            "bold": true,
+            "selected-text-color": "{{ m.on_error_container }}",
+            "text-color": "{{ m.on_error_container }}"
+        },
+        "Annotation": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.secondary }}"
+        },
+        "Attribute": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color4 }}"
+        },
+        "BaseN": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color3 }}"
+        },
+        "BuiltIn": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.secondary }}"
+        },
+        "Char": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color6 }}"
+        },
+        "Comment": {
+            "italic": true,
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.on_surface_variant }}"
+        },
+        "CommentVar": {
+            "italic": true,
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color6 }}"
+        },
+        "Constant": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.tertiary }}"
+        },
+        "ControlFlow": {
+            "bold": true,
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.primary }}"
+        },
+        "DataType": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color3 }}"
+        },
+        "DecVal": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color3 }}"
+        },
+        "Documentation": {
+            "italic": true,
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.on_surface_variant }}"
+        },
+        "Error": {
+            "selected-text-color": "{{ m.on_error_container }}",
+            "text-color": "{{ m.error }}",
+            "underline": true
+        },
+        "Extension": {
+            "bold": true,
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.secondary }}"
+        },
+        "Float": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color3 }}"
+        },
+        "Function": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color4 }}"
+        },
+        "Import": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.tertiary }}"
+        },
+        "Information": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color4 }}"
+        },
+        "Keyword": {
+            "bold": true,
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.primary }}"
+        },
+        "Normal": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.on_surface }}"
+        },
+        "Operator": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color6 }}"
+        },
+        "Others": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.secondary }}"
+        },
+        "Preprocessor": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.tertiary }}"
+        },
+        "RegionMarker": {
+            "background-color": "{{ m.surface_container }}",
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.secondary }}"
+        },
+        "SpecialChar": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.tertiary }}"
+        },
+        "SpecialString": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color6 }}"
+        },
+        "String": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color2 }}"
+        },
+        "Variable": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ m.on_background }}"
+        },
+        "VerbatimString": {
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color2 }}"
+        },
+        "Warning": {
+            "bold": true,
+            "selected-text-color": "{{ m.on_primary_container }}",
+            "text-color": "{{ ansi.color3 }}"
+        }
+    }
+}

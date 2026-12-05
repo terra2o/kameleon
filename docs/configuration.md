@@ -29,10 +29,12 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `enable_vesktop` | `bool` | `true` | Enable the Vesktop target. |
 | `enable_ghostty` | `bool` | `true` | Enable the Ghostty target. |
 | `enable_konsole` | `bool` | `true` | Enable the Konsole target. |
+| `enable_kate` | `bool` | `true` | Enable the Kate / KSyntaxHighlighting target. |
 | `emacs_theme_path` | `string \| null` | `null` | Custom output path for `kameleon-theme.el`. |
 | `vesktop_theme_path` | `string \| null` | `null` | Custom output path for `kameleon.theme.css`. |
 | `ghostty_theme_path` | `string \| null` | `null` | Custom output path for Ghostty's theme file. |
 | `konsole_scheme_path` | `string \| null` | `null` | Custom output path for Konsole's `.colorscheme` file. |
+| `kate_theme_path` | `string \| null` | `null` | Custom output path for Kate's `.theme` file. |
 | `templates_dir` | `string \| null` | `null` | Custom directory for Jinja2 template overrides (defaults to `~/.config/kameleon/templates`). |
 
 ### Example `config.json`
@@ -50,8 +52,10 @@ All fields are optional; missing fields fall back to their defaults. If `config.
   "enable_vesktop": true,
   "enable_ghostty": true,
   "enable_konsole": true,
+  "enable_kate": true,
   "ghostty_theme_path": null,
-  "konsole_scheme_path": null
+  "konsole_scheme_path": null,
+  "kate_theme_path": null
 }
 ```
 
@@ -165,6 +169,7 @@ To customize the generated theme for any target, place a file with the same file
 | Vesktop | `vesktop.theme.css.j2` |
 | Ghostty | `ghostty.conf.j2` |
 | Konsole | `konsole.colorscheme.j2` |
+| Kate | `kate.theme.j2` |
 
 ### Template Context & Filters
 

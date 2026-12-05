@@ -12,6 +12,7 @@ from kameleon.targets.emacs import EmacsTarget, resolve_emacs_theme_path
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget, has_flatpak_kde_override
 from kameleon.targets.ghostty import GhosttyTarget, resolve_ghostty_theme_path
 from kameleon.targets.gtk4 import Gtk4Target
+from kameleon.targets.kate import KateTarget, resolve_kate_theme_path
 from kameleon.targets.konsole import KonsoleTarget, resolve_konsole_scheme_path
 from kameleon.targets.plasma import PlasmaTarget
 from kameleon.targets.pywalfox import PywalfoxTarget
@@ -342,6 +343,7 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
         enable_vesktop=True,
         enable_ghostty=False,
         enable_konsole=False,
+        enable_kate=False,
         emacs_theme_path=str(emacs_out),
         vesktop_theme_path=str(vesktop_out),
     )
@@ -480,6 +482,7 @@ def test_default_targets_honors_ghostty_and_konsole_config(tmp_path: Path) -> No
         enable_vesktop=False,
         enable_ghostty=True,
         enable_konsole=True,
+        enable_kate=False,
         ghostty_theme_path=str(ghostty_out),
         konsole_scheme_path=str(konsole_out),
     )
@@ -730,6 +733,7 @@ def test_default_targets_honors_flatpak_kde_config() -> None:
         enable_vesktop=False,
         enable_ghostty=False,
         enable_konsole=False,
+        enable_kate=False,
     )
     targets = default_targets(cfg_enabled)
     assert [t.name for t in targets] == ["plasma", "flatpak-kde"]
@@ -737,3 +741,84 @@ def test_default_targets_honors_flatpak_kde_config() -> None:
 
     cfg_disabled = cfg_enabled.model_copy(update={"enable_flatpak_kde": False})
     assert [t.name for t in default_targets(cfg_disabled)] == ["plasma"]
+
+
+def test_kate_target_renders_valid_json_for_dark_and_light(tmp_path: Path) -> None:
+    theme_file = tmp_path / "org.kde.syntax-highlighting" / "themes" / "kameleon.theme"
+    target = KateTarget(theme_path=theme_file)
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    res_dark = target.apply(get_preset("catppuccin-mocha"), renderer, state)
+    assert res_dark.applied is True
+    assert not res_dark.warnings
+    dark_data = json.loads(theme_file.read_text(encoding="utf-8"))
+    assert dark_data["metadata"]["name"] == "Kameleon"
+    assert len(dark_data["editor-colors"]) == 28
+    assert len(dark_data["text-styles"]) == 31
+    assert dark_data["editor-colors"]["BackgroundColor"] == "#1e1e2e"
+    assert dark_data["editor-colors"]["TextSelection"] == "#453459"
+    assert dark_data["editor-colors"]["CurrentLineNumber"] == "#cba6f7"
+    assert dark_data["text-styles"]["Normal"]["text-color"] == "#cdd6f4"
+    assert dark_data["text-styles"]["Keyword"]["text-color"] == "#cba6f7"
+    assert dark_data["text-styles"]["Keyword"]["bold"] is True
+    assert dark_data["text-styles"]["Comment"]["italic"] is True
+    assert dark_data["text-styles"]["String"]["text-color"] == "#a6e3a1"
+
+    res_light = target.apply(get_preset("catppuccin-latte"), renderer, state)
+    assert res_light.applied is True
+    light_data = json.loads(theme_file.read_text(encoding="utf-8"))
+    assert light_data["metadata"]["name"] == "Kameleon"
+    assert light_data["editor-colors"]["BackgroundColor"] == "#eff1f5"
+    assert light_data["editor-colors"]["CurrentLineNumber"] == "#8839ef"
+    assert light_data["text-styles"]["Normal"]["text-color"] == "#4c4f69"
+    assert light_data["text-styles"]["Keyword"]["text-color"] == "#8839ef"
+
+
+def test_kate_path_resolution(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    data = home / ".local" / "share"
+
+    # defaults to native xdg data path when neither exists
+    assert (
+        resolve_kate_theme_path(home=home, xdg_data_home=data)
+        == data / "org.kde.syntax-highlighting" / "themes" / "kameleon.theme"
+    )
+
+    # detects flatpak install if native dir is absent
+    flatpak_app = home / ".var" / "app" / "org.kde.kate"
+    flatpak_app.mkdir(parents=True)
+    assert (
+        resolve_kate_theme_path(home=home, xdg_data_home=data)
+        == flatpak_app / "data" / "org.kde.syntax-highlighting" / "themes" / "kameleon.theme"
+    )
+
+    # prefers native xdg dir when present
+    (data / "org.kde.syntax-highlighting").mkdir(parents=True)
+    assert (
+        resolve_kate_theme_path(home=home, xdg_data_home=data)
+        == data / "org.kde.syntax-highlighting" / "themes" / "kameleon.theme"
+    )
+
+    custom = tmp_path / "custom.theme"
+    assert resolve_kate_theme_path(override=custom, home=home, xdg_data_home=data) == custom
+
+
+def test_default_targets_honors_kate_config(tmp_path: Path) -> None:
+    kate_out = tmp_path / "custom.theme"
+    cfg = Config(
+        enable_plasma=False,
+        enable_flatpak_kde=False,
+        enable_gtk4=False,
+        enable_pywalfox=False,
+        enable_emacs=False,
+        enable_vesktop=False,
+        enable_ghostty=False,
+        enable_konsole=False,
+        enable_kate=True,
+        kate_theme_path=str(kate_out),
+    )
+    targets = default_targets(cfg)
+    assert [t.name for t in targets] == ["kate"]
+    assert isinstance(targets[0], KateTarget)
+    assert targets[0].theme_path == kate_out

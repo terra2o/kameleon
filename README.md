@@ -79,6 +79,7 @@ kameleon daemon install              # install & enable the systemd --user daemo
 | **Vesktop** | `~/.config/vesktop/themes/kameleon.theme.css` (or Flatpak path) | Automatic (Vencord watcher) | Enable **Kameleon** in Vencord Themes |
 | **Ghostty** | `~/.config/ghostty/themes/kameleon` | Automatic (`SIGUSR2` via `pkill`) | Add `theme = kameleon` to Ghostty config |
 | **Konsole** | `~/.local/share/konsole/Kameleon.colorscheme` | New tabs/windows | Select **Kameleon** in Konsole profile |
+| **Kate** | `~/.local/share/org.kde.syntax-highlighting/themes/kameleon.theme` (or Flatpak path) | New windows / re-select theme | Select **Kameleon** in Kate Color Theme settings |
 
 See [docs/targets.md](docs/targets.md) for full per-target setup instructions.
 
