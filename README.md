@@ -1,6 +1,6 @@
 # kameleon
 
-CLI and background theme daemon for KDE Plasma 6. `kameleon` applies consistent color palettes across your desktop, browser, editor, chat, and terminal apps—either dynamically extracted from your wallpaper (via `matugen`) or from static color presets (such as Catppuccin Mocha & Latte)—without changing Plasma's Global Theme.
+CLI and background theme daemon for KDE Plasma 6. `kameleon` applies consistent color palettes across your desktop, browser, editor, chat, and terminal apps, either dynamically extracted from your wallpaper (via `matugen`) or from static color presets (such as Catppuccin Mocha & Latte), without changing Plasma's Global Theme.
 
 ## Features
 
@@ -13,12 +13,12 @@ CLI and background theme daemon for KDE Plasma 6. `kameleon` applies consistent 
 
 - **Python 3.11+**
 - Optional external tools (only needed for the targets/features you use):
-  - `matugen` — wallpaper color extraction
-  - `plasma-apply-colorscheme` — applying KDE Plasma 6 color schemes
-  - `gsettings` — syncing GTK / portal dark & light mode
-  - `pywalfox` — updating Firefox theme colors
-  - `emacsclient` — live-reloading a running Emacs server
-  - `pkill` — live-reloading running Ghostty instances via `SIGUSR2`
+  - `matugen`: wallpaper color extraction
+  - `plasma-apply-colorscheme`: applying KDE Plasma 6 color schemes
+  - `gsettings`: syncing GTK / portal dark & light mode
+  - `pywalfox`: updating Firefox theme colors
+  - `emacsclient`: live-reloading a running Emacs server
+  - `pkill`: live-reloading running Ghostty instances via `SIGUSR2`
 
 ## Installation
 
@@ -64,6 +64,6 @@ See [docs/targets.md](docs/targets.md) for full per-target setup instructions.
 
 ## Documentation
 
-- [Targets & One-Time Setup](docs/targets.md) — output paths, reload behavior, and manual setup steps for every target (including Ghostty and Konsole)
-- [CLI & Daemon Guide](docs/cli-and-daemon.md) — command reference, `auto-wallpaper` behavior, systemd service management, and troubleshooting
-- [Configuration & Customization](docs/configuration.md) — `config.json` options, `state.json`, custom presets, and Jinja2 template overrides
+- [Targets & One-Time Setup](docs/targets.md): output paths, reload behavior, and manual setup steps for every target (including Ghostty and Konsole)
+- [CLI & Daemon Guide](docs/cli-and-daemon.md): command reference, `auto-wallpaper` behavior, systemd service management, and troubleshooting
+- [Configuration & Customization](docs/configuration.md): `config.json` options, `state.json`, custom presets, and Jinja2 template overrides

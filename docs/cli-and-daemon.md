@@ -113,6 +113,6 @@ journalctl --user -u kameleon.service -f
 
 - **`matugen is not installed or not in PATH`**: Install `matugen` to use `kameleon wallpaper` or `kameleon auto`. Static presets (`kameleon preset`) do not require `matugen`.
 - **Could not detect active Plasma wallpaper**: Make sure Plasma has a wallpaper set in `~/.config/plasma-org.kde.plasma.desktop-appletsrc`, or pass an explicit image path to `kameleon wallpaper /path/to/image.png`.
-- **Daemon not reacting to wallpaper changes**: Check `kameleon status` to confirm both `auto-wallpaper: on` and `daemon: running`. If you switched to a static preset, `auto-wallpaper` was turned off—run `kameleon auto on` to re-enable it.
+- **Daemon not reacting to wallpaper changes**: Check `kameleon status` to confirm both `auto-wallpaper: on` and `daemon: running`. If you switched to a static preset, `auto-wallpaper` was turned off; run `kameleon auto on` to re-enable it.
 - **Ghostty doesn't reflect the new colors**: Confirm `theme = kameleon` is in `~/.config/ghostty/config` and that no explicit `background`, `foreground`, or `palette` lines in your main Ghostty config override it.
 - **Open Konsole tabs still show the old theme**: Konsole caches loaded `.colorscheme` files per open session. Open a new tab/window to see the updated `Kameleon.colorscheme`, and make sure **Kameleon** is selected in your Konsole profile's Appearance settings.

@@ -174,6 +174,6 @@ Every template receives:
 - `scheme_name`: `"Kameleon_A"` or `"Kameleon_B"` (passed to `plasma.colors.j2`)
 
 Available Jinja2 filters:
-- `| rgb` — converts `#rrggbb` to `r,g,b` (e.g. `30,30,46`)
-- `| rgba(alpha)` — converts `#rrggbb` to `rgba(r, g, b, alpha)` (e.g. `{{ m.shadow | rgba(0.25) }}`)
-- `| strip_hash` — strips the leading `#` (e.g. `1e1e2e`)
+- `| rgb`: converts `#rrggbb` to `r,g,b` (e.g. `30,30,46`)
+- `| rgba(alpha)`: converts `#rrggbb` to `rgba(r, g, b, alpha)` (e.g. `{{ m.shadow | rgba(0.25) }}`)
+- `| strip_hash`: strips the leading `#` (e.g. `1e1e2e`)
