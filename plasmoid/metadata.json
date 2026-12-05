@@ -1,0 +1,23 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "kameleon contributors"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Switch color presets, dark/light mode, dynamic wallpaper themes, and manage the kameleon daemon",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-color",
+        "Id": "org.kameleon.plasmoid",
+        "License": "GPL-3.0-or-later",
+        "Name": "Kameleon",
+        "Version": "0.5.0"
+    },
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "SystemServices"
+}

@@ -94,18 +94,58 @@ restart_daemon_if_running() {
     fi
 }
 
+install_plasmoid_widget() {
+    local plasmoid_dir="$REPO_DIR/plasmoid"
+    if [ ! -f "$plasmoid_dir/metadata.json" ]; then
+        return
+    fi
+    if ! command -v kpackagetool6 >/dev/null 2>&1; then
+        warn "kpackagetool6 not found; skipping Plasma 6 widget install."
+        return
+    fi
+
+    if kpackagetool6 --type Plasma/Applet --show org.kameleon.plasmoid >/dev/null 2>&1; then
+        info "Upgrading KDE Plasma 6 plasmoid (org.kameleon.plasmoid)..."
+        kpackagetool6 --type Plasma/Applet -u "$plasmoid_dir" \
+            || warn "Failed to upgrade plasmoid; run 'kameleon plasmoid install' manually."
+    else
+        info "Installing KDE Plasma 6 plasmoid (org.kameleon.plasmoid)..."
+        kpackagetool6 --type Plasma/Applet -i "$plasmoid_dir" \
+            || warn "Failed to install plasmoid; run 'kameleon plasmoid install' manually."
+    fi
+}
+
 main() {
+    local install_widget=1
+    for arg in "$@"; do
+        case "$arg" in
+            --no-plasmoid)
+                install_widget=0
+                ;;
+            -h|--help)
+                echo "Usage: ./install.sh [--no-plasmoid]"
+                exit 0
+                ;;
+        esac
+    done
+
     local distro
     distro="$(detect_distro)"
     info "Detected distro: $distro"
     check_python
     install_package
     restart_daemon_if_running
+    if [ "$install_widget" -eq 1 ]; then
+        install_plasmoid_widget
+    fi
     check_optional_deps "$distro"
     info "Done! Make sure ~/.local/bin is in your PATH, then run:"
     info "  kameleon list"
     info "  kameleon preset catppuccin-mocha"
     info "  kameleon daemon install"
+    if [ "$install_widget" -eq 1 ]; then
+        info "You can also add the 'Kameleon' widget to your Plasma panel or System Tray."
+    fi
 }
 
 main "$@"

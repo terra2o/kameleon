@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ class PresetMeta:
     mode: ThemeMode
     paired_preset: str | None = None
     builtin: bool = True
+    swatches: dict[str, str] = field(default_factory=dict)
 
 
 def _load_builtin_presets() -> dict[str, dict[str, Any]]:
@@ -61,6 +62,14 @@ def _load_all_raw_presets() -> dict[str, tuple[dict[str, Any], bool]]:
     return presets
 
 
+def _extract_swatches(data: dict[str, Any]) -> dict[str, str]:
+    mat = data.get("material")
+    if not isinstance(mat, dict):
+        return {}
+    keys = ("background", "surface", "primary", "secondary", "tertiary", "on_surface")
+    return {k: str(mat[k]) for k in keys if isinstance(mat.get(k), str)}
+
+
 def list_presets() -> list[PresetMeta]:
     items: list[PresetMeta] = []
     for name, (data, is_builtin) in sorted(_load_all_raw_presets().items()):
@@ -71,6 +80,7 @@ def list_presets() -> list[PresetMeta]:
                 mode=data["mode"],
                 paired_preset=data.get("paired_preset"),
                 builtin=is_builtin,
+                swatches=_extract_swatches(data),
             )
         )
     return items

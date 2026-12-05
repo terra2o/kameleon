@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import unquote
 
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
@@ -392,7 +392,19 @@ def send_ipc_command(
 
 def is_daemon_running(socket_path: Path | None = None) -> bool:
     resp = send_ipc_command({"action": "ping"}, socket_path=socket_path, timeout=0.5)
-    return bool(resp and resp.get("ok"))
+    if resp and resp.get("ok"):
+        return True
+    # fall back to systemd state when the service was just started and has not bound its socket yet
+    if socket_path is None:
+        systemctl_bin = shutil.which("systemctl")
+        if systemctl_bin:
+            proc = subprocess.run(
+                [systemctl_bin, "--user", "is-active", "--quiet", "kameleon.service"],
+                capture_output=True,
+                check=False,
+            )
+            return proc.returncode == 0
+    return False
 
 
 def render_systemd_unit(exec_start: str | None = None) -> str:
@@ -415,13 +427,37 @@ def render_systemd_unit(exec_start: str | None = None) -> str:
     )
 
 
+def get_systemd_unit_path(unit_dir: Path | None = None) -> Path:
+    target_dir = unit_dir or (Path.home() / ".config" / "systemd" / "user")
+    return target_dir / "kameleon.service"
+
+
+def is_systemd_unit_installed(unit_dir: Path | None = None) -> bool:
+    return get_systemd_unit_path(unit_dir).is_file()
+
+
+def control_systemd_service(action: Literal["start", "stop", "restart"]) -> tuple[bool, str]:
+    systemctl_bin = shutil.which("systemctl")
+    if not systemctl_bin:
+        return False, "systemctl not found in PATH"
+    proc = subprocess.run(
+        [systemctl_bin, "--user", action, "kameleon.service"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        err = proc.stderr.strip() or proc.stdout.strip() or f"exit code {proc.returncode}"
+        return False, err
+    return True, f"kameleon.service {action} succeeded"
+
+
 def install_systemd_service(
     unit_dir: Path | None = None,
     enable_now: bool = True,
 ) -> tuple[Path, list[str]]:
-    target_dir = unit_dir or (Path.home() / ".config" / "systemd" / "user")
-    target_dir.mkdir(parents=True, exist_ok=True)
-    unit_path = target_dir / "kameleon.service"
+    unit_path = get_systemd_unit_path(unit_dir)
+    unit_path.parent.mkdir(parents=True, exist_ok=True)
     unit_path.write_text(render_systemd_unit(), encoding="utf-8")
 
     warnings: list[str] = []

@@ -7,6 +7,7 @@ CLI and background theme daemon for KDE Plasma 6. `kameleon` applies consistent 
 - **Dynamic wallpaper theming**: Extracts Material You + ANSI palettes from any image or your active KDE Plasma wallpaper using `matugen`.
 - **Static presets & dark/light pairing**: Ships with 12 built-in color scheme families (24 paired dark/light presets) and supports custom JSON presets.
 - **Background wallpaper daemon**: Watches Plasma's wallpaper config (`plasma-org.kde.plasma.desktop-appletsrc`) and updates your theme automatically when `auto-wallpaper` is enabled.
+- **KDE Plasma 6 plasmoid**: Native panel and System Tray widget (`org.kameleon.plasmoid`) for switching presets, toggling dark/light mode, extracting wallpaper palettes, managing the daemon, and editing `config.json`.
 - **Customizable templates**: Every target is rendered with Jinja2 and can be overridden with your own templates.
 
 ## Requirements
@@ -46,6 +47,7 @@ kameleon wallpaper /path/to/img.png  # extract and apply colors from an image
 kameleon auto toggle                 # toggle automatic Plasma wallpaper syncing
 kameleon status                      # show active source, mode, and daemon status
 kameleon daemon install              # install & enable the systemd --user daemon
+kameleon plasmoid install            # install or upgrade the KDE Plasma 6 widget
 ```
 
 ## Built-in Color Schemes
@@ -88,3 +90,4 @@ See [docs/targets.md](docs/targets.md) for full per-target setup instructions.
 - [Targets & One-Time Setup](docs/targets.md): output paths, reload behavior, and manual setup steps for every target (including Ghostty and Konsole)
 - [CLI & Daemon Guide](docs/cli-and-daemon.md): command reference, `auto-wallpaper` behavior, systemd service management, and troubleshooting
 - [Configuration & Customization](docs/configuration.md): `config.json` options, `state.json`, custom presets, and Jinja2 template overrides
+- [KDE Plasma 6 Plasmoid](docs/plasmoid.md): widget installation, panel/System Tray usage, shortcuts, Configure Widget dialog, and packaging

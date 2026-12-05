@@ -1,21 +1,34 @@
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Literal, Optional
 
 import typer
+from pydantic import ValidationError
 
 from kameleon import __version__
 from kameleon.daemon import (
     KameleonDaemon,
+    control_systemd_service,
     install_systemd_service,
     is_daemon_running,
+    is_systemd_unit_installed,
     parse_plasma_wallpaper,
     send_ipc_command,
 )
 from kameleon.engine import apply_mode, apply_preset, apply_wallpaper, set_auto_wallpaper
-from kameleon.schema import ThemeMode, load_state
+from kameleon.plasmoid_pkg import install_plasmoid, uninstall_plasmoid
+from kameleon.schema import (
+    MATUGEN_SCHEMES,
+    Config,
+    ThemeMode,
+    get_config_dir,
+    load_config,
+    load_state,
+    save_config,
+)
 from kameleon.sources.matugen import MatugenError
 from kameleon.sources.presets import list_presets
 from kameleon.targets.base import TargetResult
@@ -29,7 +42,17 @@ daemon_app = typer.Typer(
     help="Run or manage the kameleon background daemon.",
     invoke_without_command=True,
 )
+config_app = typer.Typer(
+    help="Inspect or update kameleon configuration.",
+    no_args_is_help=True,
+)
+plasmoid_app = typer.Typer(
+    help="Install or remove the KDE Plasma 6 plasmoid.",
+    no_args_is_help=True,
+)
 app.add_typer(daemon_app, name="daemon")
+app.add_typer(config_app, name="config")
+app.add_typer(plasmoid_app, name="plasmoid")
 
 
 def _print_results(results: list[TargetResult]) -> None:
@@ -170,10 +193,30 @@ def cmd_mode(
 
 
 @app.command("status")
-def cmd_status() -> None:
+def cmd_status(
+    as_json: bool = typer.Option(False, "--json", help="Emit status as JSON."),
+) -> None:
     """Show current theme source, mode, active A/B scheme, and daemon status."""
     state = load_state()
     running = is_daemon_running()
+
+    if as_json:
+        payload = {
+            "version": __version__,
+            "source": state.source,
+            "preset": state.preset,
+            "wallpaper": state.wallpaper,
+            "detected_wallpaper": parse_plasma_wallpaper(),
+            "mode": state.mode,
+            "active_slot": state.active_slot,
+            "active_scheme": state.active_scheme_name,
+            "auto_wallpaper": state.auto_wallpaper,
+            "daemon_running": running,
+            "service_installed": is_systemd_unit_installed(),
+            "config_dir": str(get_config_dir()),
+        }
+        typer.echo(json.dumps(payload))
+        return
 
     typer.echo(f"kameleon {__version__}")
     typer.echo(f"  source:         {state.source}")
@@ -188,9 +231,26 @@ def cmd_status() -> None:
 
 
 @app.command("list")
-def cmd_list() -> None:
+def cmd_list(
+    as_json: bool = typer.Option(False, "--json", help="Emit presets as JSON."),
+) -> None:
     """List available color presets."""
     presets = list_presets()
+    if as_json:
+        payload = [
+            {
+                "name": item.name,
+                "display_name": item.display_name,
+                "mode": item.mode,
+                "paired_preset": item.paired_preset,
+                "builtin": item.builtin,
+                "swatches": item.swatches,
+            }
+            for item in presets
+        ]
+        typer.echo(json.dumps(payload))
+        return
+
     name_width = max((len(item.name) for item in presets), default=0)
     display_width = max((len(item.display_name) for item in presets), default=0)
     name_col = max(20, name_width + 2)
@@ -230,3 +290,115 @@ def daemon_install(
     typer.echo(f"Installed systemd user service at {unit_path}")
     for warning in warnings:
         typer.secho(f"  warning: {warning}", fg=typer.colors.YELLOW, err=True)
+
+
+@daemon_app.command("start")
+def daemon_start() -> None:
+    """Start the kameleon systemd --user service."""
+    ok, msg = control_systemd_service("start")
+    if not ok:
+        typer.secho(f"error: {msg}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.echo(msg)
+
+
+@daemon_app.command("stop")
+def daemon_stop() -> None:
+    """Stop the kameleon systemd --user service."""
+    ok, msg = control_systemd_service("stop")
+    if not ok:
+        typer.secho(f"error: {msg}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.echo(msg)
+
+
+@daemon_app.command("restart")
+def daemon_restart() -> None:
+    """Restart the kameleon systemd --user service."""
+    ok, msg = control_systemd_service("restart")
+    if not ok:
+        typer.secho(f"error: {msg}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.echo(msg)
+
+
+@config_app.command("show")
+def config_show(
+    as_json: bool = typer.Option(False, "--json", help="Emit configuration as JSON."),
+) -> None:
+    """Show the active kameleon configuration."""
+    cfg = load_config()
+    cfg_dir = get_config_dir()
+    if as_json:
+        payload = cfg.model_dump()
+        payload["_meta"] = {
+            "config_dir": str(cfg_dir),
+            "presets_dir": str(cfg_dir / "presets"),
+            "default_templates_dir": str(cfg_dir / "templates"),
+            "matugen_schemes": list(MATUGEN_SCHEMES),
+        }
+        typer.echo(json.dumps(payload))
+        return
+
+    typer.echo(cfg.model_dump_json(indent=2))
+
+
+@config_app.command("set")
+def config_set(
+    payload_json: str = typer.Option(..., "--json", help="JSON object of config fields to update."),
+) -> None:
+    """Update kameleon config.json fields and reload the daemon."""
+    try:
+        updates = json.loads(payload_json)
+    except json.JSONDecodeError as exc:
+        typer.secho(f"error: invalid JSON: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+
+    if not isinstance(updates, dict):
+        typer.secho("error: config payload must be a JSON object", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+
+    # ignore internal metadata keys if a caller round-trips config show --json
+    updates.pop("_meta", None)
+
+    current = load_config().model_dump()
+    unknown_keys = sorted(set(updates.keys()) - set(current.keys()))
+    if unknown_keys:
+        typer.secho(f"error: unknown config key(s): {', '.join(unknown_keys)}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+
+    current.update(updates)
+    try:
+        validated = Config.model_validate(current)
+    except ValidationError as exc:
+        typer.secho(f"error: invalid config value: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+
+    save_config(validated)
+    _notify_daemon_reload()
+    typer.echo(validated.model_dump_json())
+
+
+@plasmoid_app.command("install")
+def cmd_plasmoid_install(
+    path: Optional[Path] = typer.Argument(
+        None,
+        help="Path to the plasmoid directory (auto-detected if omitted).",
+    ),
+) -> None:
+    """Install or upgrade the KDE Plasma 6 plasmoid via kpackagetool6."""
+    ok, msg = install_plasmoid(path)
+    if not ok:
+        typer.secho(f"error: {msg}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.echo(msg)
+
+
+@plasmoid_app.command("uninstall")
+def cmd_plasmoid_uninstall() -> None:
+    """Remove the KDE Plasma 6 plasmoid via kpackagetool6."""
+    ok, msg = uninstall_plasmoid()
+    if not ok:
+        typer.secho(f"error: {msg}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.echo(msg)

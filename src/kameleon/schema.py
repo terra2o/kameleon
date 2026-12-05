@@ -13,6 +13,18 @@ ThemeMode = Literal["dark", "light"]
 SourceType = Literal["preset", "wallpaper"]
 Slot = Literal["A", "B"]
 
+MATUGEN_SCHEMES: tuple[str, ...] = (
+    "scheme-tonal-spot",
+    "scheme-vibrant",
+    "scheme-expressive",
+    "scheme-fidelity",
+    "scheme-content",
+    "scheme-fruit-salad",
+    "scheme-monochrome",
+    "scheme-neutral",
+    "scheme-rainbow",
+)
+
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
 
 
@@ -214,3 +226,8 @@ def load_config(path: Path | None = None) -> Config:
         return Config.model_validate(data)
     except Exception:
         return Config()
+
+
+def save_config(config: Config, path: Path | None = None) -> None:
+    target = path or get_config_path()
+    atomic_write_text(target, config.model_dump_json(indent=2) + "\n")
