@@ -152,3 +152,93 @@ def test_plasmoid_install_and_uninstall(tmp_path: Path, monkeypatch) -> None:
 
     assert calls[1] == ["/usr/bin/kpackagetool6", "--type", "Plasma/Applet", "-i", str(fake_plasmoid.resolve())]
     assert calls[2] == ["/usr/bin/kpackagetool6", "--type", "Plasma/Applet", "-r", "org.kameleon.plasmoid"]
+
+
+def test_wallpapers_cli_set_show_clear_and_toggle(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    save_state(KameleonState(mode="dark"))
+
+    dark_img = tmp_path / "dark.png"
+    light_img = tmp_path / "light.png"
+    dark_img.write_bytes(b"dark")
+    light_img.write_bytes(b"light")
+
+    applied: list[str] = []
+    reloads = {"count": 0}
+    monkeypatch.setattr("kameleon.cli._notify_daemon_reload", lambda: reloads.__setitem__("count", reloads["count"] + 1))
+
+    def fake_run(cmd, capture_output=True, text=True, check=False):
+        applied.append(cmd[-1])
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("kameleon.wallpaper.shutil.which", lambda name: "/usr/bin/plasma-apply-wallpaperimage")
+    monkeypatch.setattr("kameleon.wallpaper.subprocess.run", fake_run)
+
+    # setting light while in dark mode saves without applying
+    res_light = runner.invoke(app, ["wallpapers", "set", "light", str(light_img)])
+    assert res_light.exit_code == 0, res_light.output
+    assert applied == []
+
+    # setting dark while in dark mode saves and applies immediately
+    res_dark = runner.invoke(app, ["wallpapers", "set", "dark", str(dark_img)])
+    assert res_dark.exit_code == 0, res_dark.output
+    assert applied == [str(dark_img.resolve())]
+
+    # show --json reflects saved paths
+    res_show = runner.invoke(app, ["wallpapers", "show", "--json"])
+    assert res_show.exit_code == 0, res_show.output
+    shown = json.loads(res_show.output)
+    assert shown == {
+        "enable_wallpaper_switcher": True,
+        "dark_wallpaper": str(dark_img.resolve()),
+        "light_wallpaper": str(light_img.resolve()),
+        "mode": "dark",
+    }
+
+    # off and on commands
+    res_off = runner.invoke(app, ["wallpapers", "off"])
+    assert res_off.exit_code == 0, res_off.output
+    assert load_config().enable_wallpaper_switcher is False
+
+    applied.clear()
+    res_on = runner.invoke(app, ["wallpapers", "on"])
+    assert res_on.exit_code == 0, res_on.output
+    assert load_config().enable_wallpaper_switcher is True
+    assert applied == [str(dark_img.resolve())]
+
+    # clear dark then clear all
+    res_clear_dark = runner.invoke(app, ["wallpapers", "clear", "dark"])
+    assert res_clear_dark.exit_code == 0, res_clear_dark.output
+    assert load_config().dark_wallpaper is None
+    assert load_config().light_wallpaper == str(light_img.resolve())
+
+    res_clear_all = runner.invoke(app, ["wallpapers", "clear", "all"])
+    assert res_clear_all.exit_code == 0, res_clear_all.output
+    assert load_config().light_wallpaper is None
+    assert reloads["count"] >= 5
+
+
+def test_config_set_json_applies_active_mode_wallpaper(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    save_state(KameleonState(mode="light"))
+
+    light_img = tmp_path / "day.png"
+    light_img.write_bytes(b"day")
+
+    applied: list[str] = []
+    monkeypatch.setattr("kameleon.cli._notify_daemon_reload", lambda: None)
+
+    def fake_run(cmd, capture_output=True, text=True, check=False):
+        applied.append(cmd[-1])
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("kameleon.wallpaper.shutil.which", lambda name: "/usr/bin/plasma-apply-wallpaperimage")
+    monkeypatch.setattr("kameleon.wallpaper.subprocess.run", fake_run)
+
+    payload = json.dumps({"light_wallpaper": str(light_img)})
+    res = runner.invoke(app, ["config", "set", "--json", payload])
+    assert res.exit_code == 0, res.output
+    # stdout must remain valid json for the plasmoid backend
+    parsed = json.loads(res.output)
+    assert parsed["light_wallpaper"] == str(light_img)
+    assert applied == [str(light_img.resolve())]

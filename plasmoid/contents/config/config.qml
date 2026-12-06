@@ -4,8 +4,13 @@ import org.kde.plasma.configuration
 ConfigModel {
     ConfigCategory {
         name: i18n("General")
-        icon: "preferences-desktop-wallpaper"
+        icon: "preferences-system"
         source: "config/ConfigGeneral.qml"
+    }
+    ConfigCategory {
+        name: i18n("Wallpapers")
+        icon: "preferences-desktop-wallpaper"
+        source: "config/ConfigWallpapers.qml"
     }
     ConfigCategory {
         name: i18n("Targets")

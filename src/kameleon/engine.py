@@ -11,8 +11,10 @@ from kameleon.schema import (
     ThemeMode,
     load_config,
     load_state,
+    save_config,
     save_state,
 )
+from kameleon.wallpaper import apply_mode_wallpaper, normalize_wallpaper_path
 from kameleon.sources.matugen import extract_from_wallpaper
 from kameleon.sources.presets import get_paired_preset, get_preset
 from kameleon.targets.base import Target, TargetResult
@@ -72,6 +74,7 @@ def apply_palette(
     for target in active_targets:
         results.append(target.apply(palette, renderer, current_state))
 
+    previous_mode = current_state.mode
     current_state.source = palette.source
     current_state.mode = palette.mode
     if palette.source == "preset":
@@ -81,6 +84,11 @@ def apply_palette(
     else:
         current_state.preset = None
         current_state.wallpaper = palette.wallpaper
+
+    if previous_mode != palette.mode:
+        wall_result = apply_mode_wallpaper(palette.mode, cfg)
+        if wall_result is not None:
+            results.append(wall_result)
 
     save_state(current_state, state_path)
     return current_state, results
@@ -185,23 +193,33 @@ def apply_mode(
     )
 
     if current_state.source == "wallpaper" and current_state.wallpaper:
-        return apply_wallpaper(
+        palette, state, results = apply_wallpaper(
             current_state.wallpaper,
             mode=new_mode,
             config=cfg,
             state_path=state_path,
             targets=targets,
         )
+        if not any(r.name == "plasma-wallpaper" for r in results):
+            wall_result = apply_mode_wallpaper(new_mode, cfg)
+            if wall_result is not None:
+                results.append(wall_result)
+        return palette, state, results
 
     if current_state.source == "preset" and current_state.preset:
         paired = get_paired_preset(current_state.preset, new_mode)
         if paired:
-            return apply_preset(
+            palette, state, results = apply_preset(
                 paired,
                 config=cfg,
                 state_path=state_path,
                 targets=targets,
             )
+            if not any(r.name == "plasma-wallpaper" for r in results):
+                wall_result = apply_mode_wallpaper(new_mode, cfg)
+                if wall_result is not None:
+                    results.append(wall_result)
+            return palette, state, results
 
     # fallback: no paired preset or wallpaper yet; update mode and sync gsettings
     current_state.mode = new_mode
@@ -210,7 +228,7 @@ def apply_mode(
     warn = sync_gsettings_color_scheme(new_mode)
     if warn:
         warnings.append(warn)
-    return None, current_state, [
+    results = [
         TargetResult(
             name="gsettings",
             applied=warn is None,
@@ -218,3 +236,35 @@ def apply_mode(
             warnings=warnings,
         )
     ]
+    wall_result = apply_mode_wallpaper(new_mode, cfg)
+    if wall_result is not None:
+        results.append(wall_result)
+    return None, current_state, results
+
+
+def set_mode_wallpaper(
+    mode: ThemeMode,
+    image_path: str | Path | None,
+    config: Config | None = None,
+    config_path: Path | None = None,
+    state_path: Path | None = None,
+) -> tuple[Config, TargetResult | None]:
+    cfg = config.model_copy() if config is not None else load_config(config_path)
+    resolved_str: str | None = None
+    if image_path is not None:
+        resolved = normalize_wallpaper_path(image_path)
+        if not resolved.is_file():
+            raise FileNotFoundError(f"wallpaper file not found: {resolved}")
+        resolved_str = str(resolved)
+
+    if mode == "dark":
+        cfg.dark_wallpaper = resolved_str
+    else:
+        cfg.light_wallpaper = resolved_str
+
+    save_config(cfg, config_path)
+
+    result: TargetResult | None = None
+    if resolved_str is not None and load_state(state_path).mode == mode:
+        result = apply_mode_wallpaper(mode, cfg)
+    return cfg, result

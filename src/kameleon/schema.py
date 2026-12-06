@@ -166,6 +166,9 @@ class Config(BaseModel):
     enable_ghostty: bool = True
     enable_konsole: bool = True
     enable_kate: bool = True
+    enable_wallpaper_switcher: bool = True
+    dark_wallpaper: str | None = None
+    light_wallpaper: str | None = None
     emacs_theme_path: str | None = None
     vesktop_theme_path: str | None = None
     ghostty_theme_path: str | None = None

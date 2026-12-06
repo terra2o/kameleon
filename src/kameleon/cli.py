@@ -18,7 +18,13 @@ from kameleon.daemon import (
     parse_plasma_wallpaper,
     send_ipc_command,
 )
-from kameleon.engine import apply_mode, apply_preset, apply_wallpaper, set_auto_wallpaper
+from kameleon.engine import (
+    apply_mode,
+    apply_preset,
+    apply_wallpaper,
+    set_auto_wallpaper,
+    set_mode_wallpaper,
+)
 from kameleon.plasmoid_pkg import install_plasmoid, uninstall_plasmoid
 from kameleon.schema import (
     MATUGEN_SCHEMES,
@@ -32,6 +38,7 @@ from kameleon.schema import (
 from kameleon.sources.matugen import MatugenError
 from kameleon.sources.presets import list_presets
 from kameleon.targets.base import TargetResult
+from kameleon.wallpaper import apply_mode_wallpaper
 
 app = typer.Typer(
     name="kameleon",
@@ -50,9 +57,14 @@ plasmoid_app = typer.Typer(
     help="Install or remove the KDE Plasma 6 plasmoid.",
     no_args_is_help=True,
 )
+wallpapers_app = typer.Typer(
+    help="Configure light and dark mode wallpapers.",
+    no_args_is_help=True,
+)
 app.add_typer(daemon_app, name="daemon")
 app.add_typer(config_app, name="config")
 app.add_typer(plasmoid_app, name="plasmoid")
+app.add_typer(wallpapers_app, name="wallpapers")
 
 
 def _print_results(results: list[TargetResult]) -> None:
@@ -361,7 +373,8 @@ def config_set(
     # ignore internal metadata keys if a caller round-trips config show --json
     updates.pop("_meta", None)
 
-    current = load_config().model_dump()
+    old_cfg = load_config()
+    current = old_cfg.model_dump()
     unknown_keys = sorted(set(updates.keys()) - set(current.keys()))
     if unknown_keys:
         typer.secho(f"error: unknown config key(s): {', '.join(unknown_keys)}", fg=typer.colors.RED, err=True)
@@ -375,8 +388,102 @@ def config_set(
         raise typer.Exit(code=1)
 
     save_config(validated)
+
+    active_mode = load_state().mode
+    active_key = "dark_wallpaper" if active_mode == "dark" else "light_wallpaper"
+    switcher_turned_on = (not old_cfg.enable_wallpaper_switcher) and validated.enable_wallpaper_switcher
+    active_wall_changed = getattr(old_cfg, active_key) != getattr(validated, active_key)
+    if validated.enable_wallpaper_switcher and (switcher_turned_on or active_wall_changed):
+        apply_mode_wallpaper(active_mode, validated)
+
     _notify_daemon_reload()
     typer.echo(validated.model_dump_json())
+
+
+@wallpapers_app.command("show")
+def wallpapers_show(
+    as_json: bool = typer.Option(False, "--json", help="Emit wallpaper settings as JSON."),
+) -> None:
+    """Show configured light and dark mode wallpapers."""
+    cfg = load_config()
+    state = load_state()
+    if as_json:
+        payload = {
+            "enable_wallpaper_switcher": cfg.enable_wallpaper_switcher,
+            "dark_wallpaper": cfg.dark_wallpaper,
+            "light_wallpaper": cfg.light_wallpaper,
+            "mode": state.mode,
+        }
+        typer.echo(json.dumps(payload))
+        return
+
+    typer.echo(f"  enabled: {('on' if cfg.enable_wallpaper_switcher else 'off')}")
+    typer.echo(f"  mode:    {state.mode}")
+    typer.echo(f"  dark:    {cfg.dark_wallpaper or 'not set'}")
+    typer.echo(f"  light:   {cfg.light_wallpaper or 'not set'}")
+
+
+@wallpapers_app.command("set")
+def wallpapers_set(
+    mode: ThemeMode = typer.Argument(..., help="Target mode: dark or light."),
+    path: Path = typer.Argument(..., help="Path to the wallpaper image."),
+) -> None:
+    """Set the wallpaper for dark or light mode."""
+    try:
+        cfg, result = set_mode_wallpaper(mode, path)
+    except FileNotFoundError as exc:
+        typer.secho(f"error: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+
+    _notify_daemon_reload()
+    saved_path = cfg.dark_wallpaper if mode == "dark" else cfg.light_wallpaper
+    typer.echo(f"Set {mode} wallpaper to '{saved_path}'")
+    if result is not None:
+        _print_results([result])
+
+
+@wallpapers_app.command("clear")
+def wallpapers_clear(
+    target: Literal["dark", "light", "all"] = typer.Argument(
+        "all",
+        help="Which wallpaper to clear: dark, light, or all.",
+    ),
+) -> None:
+    """Clear the configured dark and/or light wallpaper."""
+    cfg = load_config()
+    if target in ("dark", "all"):
+        cfg.dark_wallpaper = None
+    if target in ("light", "all"):
+        cfg.light_wallpaper = None
+    save_config(cfg)
+    _notify_daemon_reload()
+    if target == "all":
+        typer.echo("Cleared dark and light wallpapers.")
+    else:
+        typer.echo(f"Cleared {target} wallpaper.")
+
+
+@wallpapers_app.command("on")
+def wallpapers_on() -> None:
+    """Enable automatic light/dark wallpaper switching."""
+    cfg = load_config()
+    cfg.enable_wallpaper_switcher = True
+    save_config(cfg)
+    result = apply_mode_wallpaper(load_state().mode, cfg)
+    _notify_daemon_reload()
+    typer.echo("Wallpaper switcher enabled.")
+    if result is not None:
+        _print_results([result])
+
+
+@wallpapers_app.command("off")
+def wallpapers_off() -> None:
+    """Disable automatic light/dark wallpaper switching."""
+    cfg = load_config()
+    cfg.enable_wallpaper_switcher = False
+    save_config(cfg)
+    _notify_daemon_reload()
+    typer.echo("Wallpaper switcher disabled.")
 
 
 @plasmoid_app.command("install")

@@ -30,6 +30,9 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `enable_ghostty` | `bool` | `true` | Enable the Ghostty target. |
 | `enable_konsole` | `bool` | `true` | Enable the Konsole target. |
 | `enable_kate` | `bool` | `true` | Enable the Kate / KSyntaxHighlighting target. |
+| `enable_wallpaper_switcher` | `bool` | `true` | Automatically switch the KDE Plasma desktop wallpaper when toggling between light and dark mode. |
+| `dark_wallpaper` | `string \| null` | `null` | Wallpaper image path applied when switching to dark mode. |
+| `light_wallpaper` | `string \| null` | `null` | Wallpaper image path applied when switching to light mode. |
 | `emacs_theme_path` | `string \| null` | `null` | Custom output path for `kameleon-theme.el`. |
 | `vesktop_theme_path` | `string \| null` | `null` | Custom output path for `kameleon.theme.css`. |
 | `ghostty_theme_path` | `string \| null` | `null` | Custom output path for Ghostty's theme file. |

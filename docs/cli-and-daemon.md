@@ -51,6 +51,20 @@ kameleon mode dark
 kameleon mode light
 ```
 
+### `kameleon wallpapers <set|clear|show|on|off>`
+
+Configures separate dark mode and light mode wallpapers stored in `~/.config/kameleon/config.json`. When enabled, `kameleon` automatically switches the Plasma desktop wallpaper via `plasma-apply-wallpaperimage` whenever the color mode changes. Setting the wallpaper for the currently active mode applies it right away.
+
+```bash
+kameleon wallpapers set dark ~/Pictures/night.png
+kameleon wallpapers set light ~/Pictures/day.png
+kameleon wallpapers show
+kameleon wallpapers off
+kameleon wallpapers on
+kameleon wallpapers clear dark
+kameleon wallpapers clear all
+```
+
 ### `kameleon auto [on|off|toggle] [--mode dark|light]`
 
 Enables, disables, or toggles automatic wallpaper syncing (`toggle` is the default when no argument is passed).

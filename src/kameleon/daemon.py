@@ -285,6 +285,7 @@ class KameleonDaemon:
             if action == "preset":
                 name = str(payload.get("name", ""))
                 _, state, results = apply_preset(name, config=self.config)
+                self._last_wallpaper = parse_plasma_wallpaper(self.appletsrc_path)
                 return {
                     "ok": True,
                     "state": state.model_dump(),
@@ -304,6 +305,7 @@ class KameleonDaemon:
             if action == "mode":
                 mode_arg = payload.get("mode", "toggle")
                 _, state, results = apply_mode(mode_arg, config=self.config)
+                self._last_wallpaper = parse_plasma_wallpaper(self.appletsrc_path)
                 return {
                     "ok": True,
                     "state": state.model_dump(),

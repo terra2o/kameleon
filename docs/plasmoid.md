@@ -92,6 +92,7 @@ kpackagetool6 --type Plasma/Applet -r org.kameleon.plasmoid
 Click the gear icon in the popup header (or right-click the panel icon -> **Configure Kameleon...**) to edit `~/.config/kameleon/config.json`:
 
 - **General**: Matugen color scheme (`scheme-tonal-spot`, `scheme-vibrant`, etc.), source color index (`0` to `4`), and wallpaper watcher debounce (`50` to `5000` ms).
+- **Wallpapers**: Enable or disable automatic light/dark wallpaper switching and manually pick separate dark mode and light mode wallpaper images.
 - **Targets**: Enable or disable each of the 9 targets (KDE Plasma 6, Flatpak KDE, GTK4, Firefox/Pywalfox, Vesktop, Emacs, Ghostty, Konsole, Kate).
 - **Paths & Overrides**: Set custom output paths for Emacs, Vesktop, Ghostty, Konsole, Kate, and `templates_dir`, or click **Open Presets Folder** / **Open Templates Folder** to open those directories in your file manager.
 

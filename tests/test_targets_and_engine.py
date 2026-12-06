@@ -4,7 +4,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 from kameleon.daemon import KameleonDaemon, install_systemd_service
-from kameleon.engine import apply_mode, apply_preset, apply_wallpaper, default_targets, set_auto_wallpaper
+from kameleon.engine import (
+    apply_mode,
+    apply_preset,
+    apply_wallpaper,
+    default_targets,
+    set_auto_wallpaper,
+    set_mode_wallpaper,
+)
+from kameleon.wallpaper import apply_mode_wallpaper, apply_plasma_wallpaper
 from kameleon.renderer import TemplateRenderer
 from kameleon.schema import Config, KameleonState, load_state, save_state
 from kameleon.sources.presets import get_preset
@@ -924,3 +932,117 @@ def test_default_targets_honors_kate_config(tmp_path: Path) -> None:
     assert [t.name for t in targets] == ["kate"]
     assert isinstance(targets[0], KateTarget)
     assert targets[0].theme_path == kate_out
+
+
+def test_apply_plasma_wallpaper_handles_success_missing_file_and_missing_binary(tmp_path: Path) -> None:
+    img = tmp_path / "night.png"
+    img.write_bytes(b"png")
+
+    # missing file
+    missing_res = apply_plasma_wallpaper(tmp_path / "nope.png")
+    assert missing_res.applied is False
+    assert missing_res.warnings
+
+    # missing binary
+    with patch("kameleon.wallpaper.shutil.which", return_value=None):
+        nobin_res = apply_plasma_wallpaper(img)
+    assert nobin_res.applied is False
+    assert nobin_res.warnings
+
+    # success (also verifies file:// url normalization)
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.wallpaper.shutil.which", return_value="/usr/bin/plasma-apply-wallpaperimage"),
+        patch("kameleon.wallpaper.subprocess.run", side_effect=fake_run),
+    ):
+        ok_res = apply_plasma_wallpaper(f"file://{img}")
+
+    assert ok_res.applied is True
+    assert calls == [["/usr/bin/plasma-apply-wallpaperimage", str(img.resolve())]]
+
+
+def test_mode_and_preset_switches_apply_configured_light_dark_wallpapers(tmp_path: Path) -> None:
+    dark_img = tmp_path / "dark.png"
+    light_img = tmp_path / "light.png"
+    dark_img.write_bytes(b"dark")
+    light_img.write_bytes(b"light")
+
+    state_file = tmp_path / "state.json"
+    save_state(KameleonState(source="preset", preset="catppuccin-mocha", mode="dark"), state_file)
+
+    cfg = Config(
+        enable_wallpaper_switcher=True,
+        dark_wallpaper=str(dark_img),
+        light_wallpaper=str(light_img),
+    )
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.wallpaper.shutil.which", return_value="/usr/bin/plasma-apply-wallpaperimage"),
+        patch("kameleon.wallpaper.subprocess.run", side_effect=fake_run),
+    ):
+        # toggle dark -> light switches to light wallpaper
+        _, state, results = apply_mode("toggle", config=cfg, state_path=state_file, targets=[])
+        assert state.mode == "light"
+        assert calls == [["/usr/bin/plasma-apply-wallpaperimage", str(light_img.resolve())]]
+        assert any(r.name == "plasma-wallpaper" and r.applied for r in results)
+
+        # switching to another light preset does not re-apply wallpaper
+        calls.clear()
+        apply_preset("nord-light", config=cfg, state_path=state_file, targets=[])
+        assert calls == []
+
+        # switching directly to a dark preset switches to dark wallpaper
+        apply_preset("nord-dark", config=cfg, state_path=state_file, targets=[])
+        assert calls == [["/usr/bin/plasma-apply-wallpaperimage", str(dark_img.resolve())]]
+
+        # disabled switcher does not apply wallpapers
+        calls.clear()
+        disabled_cfg = cfg.model_copy(update={"enable_wallpaper_switcher": False})
+        apply_mode("light", config=disabled_cfg, state_path=state_file, targets=[])
+        assert calls == []
+
+
+def test_set_mode_wallpaper_persists_and_applies_only_for_active_mode(tmp_path: Path) -> None:
+    dark_img = tmp_path / "dark.png"
+    light_img = tmp_path / "light.png"
+    dark_img.write_bytes(b"dark")
+    light_img.write_bytes(b"light")
+
+    config_file = tmp_path / "config.json"
+    state_file = tmp_path / "state.json"
+    save_state(KameleonState(mode="dark"), state_file)
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.wallpaper.shutil.which", return_value="/usr/bin/plasma-apply-wallpaperimage"),
+        patch("kameleon.wallpaper.subprocess.run", side_effect=fake_run),
+    ):
+        # inactive mode (light while in dark mode) saves without applying
+        cfg_light, res_light = set_mode_wallpaper("light", light_img, config_path=config_file, state_path=state_file)
+        assert cfg_light.light_wallpaper == str(light_img.resolve())
+        assert res_light is None
+        assert calls == []
+
+        # active mode (dark while in dark mode) saves and applies immediately
+        cfg_dark, res_dark = set_mode_wallpaper("dark", dark_img, config_path=config_file, state_path=state_file)
+        assert cfg_dark.dark_wallpaper == str(dark_img.resolve())
+        assert res_dark is not None and res_dark.applied is True
+        assert calls == [["/usr/bin/plasma-apply-wallpaperimage", str(dark_img.resolve())]]
+
+    assert apply_mode_wallpaper("light", cfg_dark.model_copy(update={"enable_wallpaper_switcher": False})) is None
