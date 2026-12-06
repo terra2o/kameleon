@@ -8,7 +8,11 @@ CLI and background theme daemon for KDE Plasma 6. `kameleon` applies consistent 
 | --- | --- |
 | ![kameleon dark mode](assets/kameleon-dark.png) | ![kameleon light mode](assets/kameleon-light.png) |
 
-[Watch the showcase video (`kameleonShowcase.webm`)](assets/kameleonShowcase.webm)
+
+
+https://github.com/user-attachments/assets/5020f092-194f-4bf3-adb9-ceb811d4af02
+
+
 
 ## Features
 
