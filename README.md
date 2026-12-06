@@ -2,6 +2,14 @@
 
 CLI and background theme daemon for KDE Plasma 6. `kameleon` applies consistent color palettes across your desktop, browser, editor, chat, and terminal apps, either dynamically extracted from your wallpaper (via `matugen`) or from static color presets (such as Catppuccin Mocha & Latte), without changing Plasma's Global Theme.
 
+## Showcase
+
+| Dark Mode | Light Mode |
+| --- | --- |
+| ![kameleon dark mode](assets/kameleon-dark.png) | ![kameleon light mode](assets/kameleon-light.png) |
+
+[Watch the showcase video (`kameleonShowcase.webm`)](assets/kameleonShowcase.webm)
+
 ## Features
 
 - **Dynamic wallpaper theming**: Extracts Material You + ANSI palettes from any image or your active KDE Plasma wallpaper using `matugen`.
