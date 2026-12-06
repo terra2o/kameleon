@@ -13,6 +13,7 @@ from kameleon.targets.base import Target, TargetResult
 _KDE_RUNTIME_PREFIX = "org.kde.Platform"
 _NO_KDEGLOBALS_ENTRIES = {"!xdg-config/kdeglobals", "!xdg-config/kdeglobals:ro"}
 _COLOR_SCHEMES_ENTRIES = {"xdg-data/color-schemes:ro", "xdg-data/color-schemes"}
+_SHARED_XDG_FS_ENTRIES = {"xdg-config/kameleon/flatpak-xdg:ro", "xdg-config/kameleon/flatpak-xdg"}
 _KCONFIG_NOTIFY_PAYLOAD = (
     "{'General': [b'ColorScheme'], "
     "'Colors:Window': [b'BackgroundNormal'], "
@@ -37,6 +38,18 @@ def default_host_kdeglobals_path(
     return config_dir / "kdeglobals"
 
 
+def default_flatpak_xdg_dir(
+    home: Path | None = None,
+    xdg_config_home: Path | None = None,
+) -> Path:
+    if xdg_config_home is not None:
+        config_dir = xdg_config_home
+    else:
+        xdg = os.environ.get("XDG_CONFIG_HOME")
+        config_dir = Path(xdg).expanduser() if xdg else (home or Path.home()) / ".config"
+    return config_dir / "kameleon" / "flatpak-xdg"
+
+
 def default_flatpak_overrides_path(
     home: Path | None = None,
     xdg_data_home: Path | None = None,
@@ -49,32 +62,79 @@ def default_flatpak_overrides_path(
     return data_dir / "flatpak" / "overrides" / "global"
 
 
-def has_flatpak_kde_override(overrides_path: Path) -> bool:
+def _read_overrides_parser(overrides_path: Path) -> configparser.RawConfigParser | None:
     if not overrides_path.is_file():
-        return False
-
+        return None
     parser = configparser.RawConfigParser(strict=False)
+    parser.optionxform = str  # preserve case for Environment keys like XDG_CONFIG_DIRS
     try:
         parser.read(overrides_path, encoding="utf-8")
     except Exception:
+        return None
+    return parser
+
+
+def _build_xdg_config_dirs_value(overrides_path: Path, shared_xdg_dir: Path) -> str:
+    shared_str = str(shared_xdg_dir)
+    parser = _read_overrides_parser(overrides_path)
+    existing: list[str] = []
+    if parser is not None and parser.has_option("Environment", "XDG_CONFIG_DIRS"):
+        raw = parser.get("Environment", "XDG_CONFIG_DIRS")
+        existing = [item.strip() for item in raw.split(":") if item.strip()]
+
+    if not existing:
+        return f"/app/etc/xdg:{shared_str}:/etc/xdg"
+
+    if shared_str in existing:
+        return ":".join(existing)
+
+    # place right after /app/etc/xdg so app-shipped defaults keep priority over kdeglobals
+    if "/app/etc/xdg" in existing:
+        idx = existing.index("/app/etc/xdg") + 1
+        existing.insert(idx, shared_str)
+    else:
+        existing.insert(0, shared_str)
+    return ":".join(existing)
+
+
+def has_flatpak_kde_override(
+    overrides_path: Path,
+    shared_xdg_dir: Path | None = None,
+) -> bool:
+    parser = _read_overrides_parser(overrides_path)
+    if parser is None:
         return False
 
     if not parser.has_option("Context", "filesystems"):
         return False
 
-    raw = parser.get("Context", "filesystems")
-    entries = {item.strip() for item in raw.split(";") if item.strip()}
-    has_no_kdeglobals = bool(entries & _NO_KDEGLOBALS_ENTRIES)
-    has_color_schemes = bool(entries & _COLOR_SCHEMES_ENTRIES)
-    return has_no_kdeglobals and has_color_schemes
+    raw_fs = parser.get("Context", "filesystems")
+    fs_entries = {item.strip() for item in raw_fs.split(";") if item.strip()}
+    has_no_kdeglobals = bool(fs_entries & _NO_KDEGLOBALS_ENTRIES)
+    has_color_schemes = bool(fs_entries & _COLOR_SCHEMES_ENTRIES)
+    has_shared_fs = bool(fs_entries & _SHARED_XDG_FS_ENTRIES)
+    if not (has_no_kdeglobals and has_color_schemes and has_shared_fs):
+        return False
+
+    if not parser.has_option("Environment", "XDG_CONFIG_DIRS"):
+        return False
+
+    target_dir = str(shared_xdg_dir or default_flatpak_xdg_dir())
+    xdg_entries = [item.strip() for item in parser.get("Environment", "XDG_CONFIG_DIRS").split(":") if item.strip()]
+    return target_dir in xdg_entries
 
 
 def ensure_flatpak_kde_override(
     flatpak_bin: str,
     overrides_path: Path,
+    shared_xdg_dir: Path | None = None,
 ) -> tuple[bool, str | None]:
-    if has_flatpak_kde_override(overrides_path):
+    target_xdg_dir = shared_xdg_dir or default_flatpak_xdg_dir()
+    if has_flatpak_kde_override(overrides_path, target_xdg_dir):
         return False, None
+
+    target_xdg_dir.mkdir(parents=True, exist_ok=True)
+    xdg_config_dirs = _build_xdg_config_dirs_value(overrides_path, target_xdg_dir)
 
     proc = subprocess.run(
         [
@@ -83,6 +143,8 @@ def ensure_flatpak_kde_override(
             "--user",
             "--nofilesystem=xdg-config/kdeglobals",
             "--filesystem=xdg-data/color-schemes:ro",
+            "--filesystem=xdg-config/kameleon/flatpak-xdg:ro",
+            f"--env=XDG_CONFIG_DIRS={xdg_config_dirs}",
         ],
         capture_output=True,
         text=True,
@@ -195,6 +257,17 @@ def emit_kde_reload_signals() -> list[str]:
     return warnings
 
 
+def _write_if_needed(dest: Path, content: str, only_if_changed: bool) -> bool:
+    if only_if_changed and dest.is_file():
+        try:
+            if dest.read_text(encoding="utf-8") == content:
+                return False
+        except OSError:
+            pass
+    atomic_write_text(dest, content)
+    return True
+
+
 class FlatpakKdeTarget(Target):
     name = "flatpak-kde"
 
@@ -203,16 +276,18 @@ class FlatpakKdeTarget(Target):
         kdeglobals_path: Path | None = None,
         overrides_path: Path | None = None,
         var_app_dir: Path | None = None,
+        shared_xdg_dir: Path | None = None,
     ) -> None:
         self.kdeglobals_path = kdeglobals_path or default_host_kdeglobals_path()
         self.overrides_path = overrides_path or default_flatpak_overrides_path()
         self.var_app_dir = var_app_dir or (Path.home() / ".var" / "app")
+        self.shared_xdg_dir = shared_xdg_dir or default_flatpak_xdg_dir()
 
-    def apply(
+    def sync(
         self,
-        palette: Palette,
-        renderer: TemplateRenderer,
-        state: KameleonState,
+        *,
+        emit_signals: bool = True,
+        only_if_changed: bool = False,
     ) -> TargetResult:
         flatpak_bin = shutil.which("flatpak")
         if not flatpak_bin:
@@ -223,7 +298,11 @@ class FlatpakKdeTarget(Target):
             )
 
         warnings: list[str] = []
-        override_added, override_warn = ensure_flatpak_kde_override(flatpak_bin, self.overrides_path)
+        override_added, override_warn = ensure_flatpak_kde_override(
+            flatpak_bin,
+            self.overrides_path,
+            self.shared_xdg_dir,
+        )
         if override_warn:
             warnings.append(override_warn)
 
@@ -237,15 +316,14 @@ class FlatpakKdeTarget(Target):
                 warnings=warnings,
             )
 
-        if not apps:
-            return TargetResult(
-                name=self.name,
-                applied=True,
-                message="no KDE Flatpak apps installed",
-                warnings=warnings,
-            )
-
         if not self.kdeglobals_path.is_file():
+            if not apps:
+                return TargetResult(
+                    name=self.name,
+                    applied=True,
+                    message="no KDE Flatpak apps installed",
+                    warnings=warnings,
+                )
             warnings.append(f"host kdeglobals not found at {self.kdeglobals_path}; skipped Flatpak sync")
             return TargetResult(
                 name=self.name,
@@ -255,22 +333,58 @@ class FlatpakKdeTarget(Target):
             )
 
         kdeglobals_text = self.kdeglobals_path.read_text(encoding="utf-8")
+
+        shared_written = False
+        try:
+            shared_written = _write_if_needed(
+                self.shared_xdg_dir / "kdeglobals",
+                kdeglobals_text,
+                only_if_changed=only_if_changed,
+            )
+        except OSError as exc:
+            warnings.append(f"failed to write shared Flatpak kdeglobals: {exc}")
+
+        if not apps:
+            return TargetResult(
+                name=self.name,
+                applied=True,
+                message="no KDE Flatpak apps installed",
+                warnings=warnings,
+            )
+
         synced = 0
+        written = 0
         for app_id in apps:
             dest = self.var_app_dir / app_id / "config" / "kdeglobals"
             try:
-                atomic_write_text(dest, kdeglobals_text)
+                if _write_if_needed(dest, kdeglobals_text, only_if_changed=only_if_changed):
+                    written += 1
                 synced += 1
             except OSError as exc:
                 warnings.append(f"failed to sync kdeglobals for {app_id}: {exc}")
 
-        if synced > 0:
+        if emit_signals and synced > 0 and (not only_if_changed or written > 0 or shared_written):
             warnings.extend(emit_kde_reload_signals())
 
         suffix = " (restart already-open KDE Flatpak apps once)" if override_added else ""
+        if only_if_changed and written == 0 and not shared_written:
+            return TargetResult(
+                name=self.name,
+                applied=True,
+                message=f"{synced} KDE Flatpak app(s) already up to date{suffix}",
+                warnings=warnings,
+            )
         return TargetResult(
             name=self.name,
             applied=synced > 0,
             message=f"synced {synced} KDE Flatpak app(s){suffix}",
             warnings=warnings,
         )
+
+    def apply(
+        self,
+        palette: Palette,
+        renderer: TemplateRenderer,
+        state: KameleonState,
+    ) -> TargetResult:
+        return self.sync(emit_signals=True, only_if_changed=False)

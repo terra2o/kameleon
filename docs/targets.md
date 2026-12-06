@@ -18,17 +18,17 @@ Plasma ignores `plasma-apply-colorscheme` if the requested scheme name matches t
 ## Flatpak KDE Apps
 
 - **Config toggle**: `enable_flatpak_kde` (default: `true`)
-- **Output path**: `~/.var/app/<app-id>/config/kdeglobals` (for installed `org.kde.Platform` apps)
+- **Output path**: `~/.config/kameleon/flatpak-xdg/kdeglobals` (shared `XDG_CONFIG_DIRS` fallback) and `~/.var/app/<app-id>/config/kdeglobals` (for installed `org.kde.Platform` apps)
 - **Live reload**: Automatic via synced `kdeglobals` + `org.kde.KGlobalSettings.notifyChange` and `org.kde.kconfig.notify.ConfigChanged` D-Bus signals
 - **One-time setup**: Handled automatically (restart any already-open KDE Flatpak apps once after the first run)
 
 The `org.kde.Platform` Flatpak runtime mounts `~/.config/kdeglobals` as a read-only single-file bind mount (`xdg-config/kdeglobals:ro`). Because `plasma-apply-colorscheme` atomically replaces `~/.config/kdeglobals` with a new inode, running Flatpak KDE apps stay stuck on the old inode until restarted.
 
-To enable live color updates, `kameleon` automatically applies a user-level Flatpak override once (`flatpak override --user --nofilesystem=xdg-config/kdeglobals --filesystem=xdg-data/color-schemes:ro`), atomically copies `~/.config/kdeglobals` into each KDE Flatpak app's directory-mounted `~/.var/app/<app-id>/config/kdeglobals`, and broadcasts KDE's D-Bus reload signals.
+To make colors apply both on first launch (including newly installed apps) and on live updates, `kameleon` automatically applies a user-level Flatpak override once (`--nofilesystem=xdg-config/kdeglobals`, `--filesystem=xdg-data/color-schemes:ro`, `--filesystem=xdg-config/kameleon/flatpak-xdg:ro`, and `XDG_CONFIG_DIRS` including `~/.config/kameleon/flatpak-xdg`). It writes `~/.config/kameleon/flatpak-xdg/kdeglobals` (a directory bind mount that picks up atomic updates immediately), copies `~/.config/kdeglobals` into each installed KDE Flatpak app's `~/.var/app/<app-id>/config/kdeglobals`, and broadcasts KDE's D-Bus reload signals. The daemon also syncs on startup and watches for host `kdeglobals` changes and newly installed Flatpak apps.
 
 To disable this target and revert the override:
 1. Set `"enable_flatpak_kde": false` in `~/.config/kameleon/config.json`.
-2. Run `flatpak override --user --reset` (or remove `!xdg-config/kdeglobals` from `~/.local/share/flatpak/overrides/global`).
+2. Run `flatpak override --user --reset` (or remove `!xdg-config/kdeglobals`, `xdg-config/kameleon/flatpak-xdg:ro`, and `XDG_CONFIG_DIRS` from `~/.local/share/flatpak/overrides/global`).
 
 ---
 

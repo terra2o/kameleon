@@ -18,11 +18,29 @@ from watchdog.observers import Observer
 
 from kameleon.engine import apply_mode, apply_preset, apply_wallpaper, set_auto_wallpaper
 from kameleon.schema import Config, load_config, load_state
+from kameleon.targets.flatpak_kde import FlatpakKdeTarget
 
 logger = logging.getLogger("kameleon.daemon")
 
 APPLETSRC_FILENAME = "plasma-org.kde.plasma.desktop-appletsrc"
+KDEGLOBALS_FILENAME = "kdeglobals"
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".avif", ".jxl"}
+
+
+def default_flatpak_app_dirs(
+    home: Path | None = None,
+    xdg_data_home: Path | None = None,
+) -> list[Path]:
+    if xdg_data_home is not None:
+        data_dir = xdg_data_home
+    else:
+        xdg = os.environ.get("XDG_DATA_HOME")
+        data_dir = Path(xdg).expanduser() if xdg else (home or Path.home()) / ".local" / "share"
+    candidates = [
+        Path("/var/lib/flatpak/app"),
+        data_dir / "flatpak" / "app",
+    ]
+    return [path for path in candidates if path.is_dir()]
 
 
 def get_appletsrc_path() -> Path:
@@ -102,22 +120,32 @@ def parse_plasma_wallpaper(appletsrc_path: Path | None = None) -> str | None:
     return preferred or fallback
 
 
-class AppletsrcEventHandler(FileSystemEventHandler):
-    def __init__(self, on_change: Any, debounce_ms: int = 300) -> None:
+class DebouncedFileEventHandler(FileSystemEventHandler):
+    def __init__(
+        self,
+        on_change: Any,
+        filenames: set[str] | None = None,
+        debounce_ms: int = 300,
+        match_directories: bool = False,
+    ) -> None:
         super().__init__()
         self._on_change = on_change
+        self._filenames = filenames
         self._debounce_sec = max(debounce_ms, 50) / 1000.0
+        self._match_directories = match_directories
         self._lock = threading.Lock()
         self._timer: threading.Timer | None = None
 
     def _matches(self, event: FileSystemEvent) -> bool:
-        if event.is_directory:
+        if event.is_directory and not self._match_directories:
             return False
+        if self._filenames is None:
+            return True
         src_name = Path(os.fsdecode(event.src_path)).name
-        if src_name == APPLETSRC_FILENAME:
+        if src_name in self._filenames:
             return True
         dest = getattr(event, "dest_path", None)
-        if dest and Path(os.fsdecode(dest)).name == APPLETSRC_FILENAME:
+        if dest and Path(os.fsdecode(dest)).name in self._filenames:
             return True
         return False
 
@@ -133,7 +161,7 @@ class AppletsrcEventHandler(FileSystemEventHandler):
         try:
             self._on_change()
         except Exception:
-            logger.exception("error handling wallpaper change")
+            logger.exception("error handling watched file change")
 
     def on_modified(self, event: FileSystemEvent) -> None:
         if self._matches(event):
@@ -144,7 +172,7 @@ class AppletsrcEventHandler(FileSystemEventHandler):
             self._schedule()
 
     def on_moved(self, event: FileSystemEvent) -> None:
-        # kconfig writes to a temp file and atomically renames over appletsrc
+        # kconfig writes to a temp file and atomically renames over config files
         if self._matches(event):
             self._schedule()
 
@@ -155,21 +183,36 @@ class AppletsrcEventHandler(FileSystemEventHandler):
                 self._timer = None
 
 
+class AppletsrcEventHandler(DebouncedFileEventHandler):
+    def __init__(self, on_change: Any, debounce_ms: int = 300) -> None:
+        super().__init__(
+            on_change=on_change,
+            filenames={APPLETSRC_FILENAME},
+            debounce_ms=debounce_ms,
+            match_directories=False,
+        )
+
+
 class KameleonDaemon:
     def __init__(
         self,
         config: Config | None = None,
         appletsrc_path: Path | None = None,
         socket_path: Path | None = None,
+        flatpak_target: FlatpakKdeTarget | None = None,
+        flatpak_app_dirs: list[Path] | None = None,
     ) -> None:
         self.config = config or load_config()
         self.appletsrc_path = appletsrc_path or get_appletsrc_path()
         self.socket_path = socket_path or get_socket_path()
+        self.flatpak_target = flatpak_target or FlatpakKdeTarget()
+        self.flatpak_app_dirs = flatpak_app_dirs if flatpak_app_dirs is not None else default_flatpak_app_dirs()
         self._apply_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._last_wallpaper: str | None = parse_plasma_wallpaper(self.appletsrc_path)
         self._observer: Observer | None = None
         self._handler: AppletsrcEventHandler | None = None
+        self._extra_handlers: list[DebouncedFileEventHandler] = []
         self._server_sock: socket.socket | None = None
 
     def handle_wallpaper_change(self) -> None:
@@ -193,6 +236,19 @@ class KameleonDaemon:
                 apply_wallpaper(new_wallpaper, mode=state.mode, config=self.config, auto_wallpaper=True)
             except Exception as exc:
                 logger.error("failed to apply wallpaper palette: %s", exc)
+
+    def sync_flatpak_kde(self, *, only_if_changed: bool = True) -> None:
+        if not self.config.enable_flatpak_kde:
+            return
+        with self._apply_lock:
+            try:
+                res = self.flatpak_target.sync(emit_signals=True, only_if_changed=only_if_changed)
+                if res.warnings:
+                    for warn in res.warnings:
+                        logger.warning("flatpak-kde sync warning: %s", warn)
+                logger.info("flatpak-kde sync: %s", res.message)
+            except Exception as exc:
+                logger.error("failed to sync flatpak-kde: %s", exc)
 
     def sync_wallpaper_on_startup(self) -> None:
         state = load_state()
@@ -319,12 +375,37 @@ class KameleonDaemon:
         )
         self._observer = Observer()
         self._observer.schedule(self._handler, str(watch_dir), recursive=False)
+
+        self._extra_handlers = []
+        if self.config.enable_flatpak_kde:
+            kdeglobals_handler = DebouncedFileEventHandler(
+                on_change=lambda: self.sync_flatpak_kde(only_if_changed=True),
+                filenames={KDEGLOBALS_FILENAME},
+                debounce_ms=max(self.config.debounce_ms, 300),
+                match_directories=False,
+            )
+            self._extra_handlers.append(kdeglobals_handler)
+            self._observer.schedule(kdeglobals_handler, str(watch_dir), recursive=False)
+
+            for app_dir in self.flatpak_app_dirs:
+                if not app_dir.is_dir():
+                    continue
+                flatpak_handler = DebouncedFileEventHandler(
+                    on_change=lambda: self.sync_flatpak_kde(only_if_changed=True),
+                    filenames=None,
+                    debounce_ms=max(self.config.debounce_ms, 500),
+                    match_directories=True,
+                )
+                self._extra_handlers.append(flatpak_handler)
+                self._observer.schedule(flatpak_handler, str(app_dir), recursive=False)
+
         self._observer.start()
 
         ipc_thread = threading.Thread(target=self._ipc_loop, daemon=True)
         ipc_thread.start()
 
         self.sync_wallpaper_on_startup()
+        self.sync_flatpak_kde(only_if_changed=True)
         logger.info("kameleon daemon started (watching %s, socket %s)", self.appletsrc_path, self.socket_path)
 
         def _on_signal(signum: int, _frame: Any) -> None:
@@ -345,6 +426,9 @@ class KameleonDaemon:
         self._stop_event.set()
         if self._handler is not None:
             self._handler.cancel()
+        for handler in self._extra_handlers:
+            handler.cancel()
+        self._extra_handlers = []
         if self._observer is not None:
             self._observer.stop()
             self._observer.join(timeout=2)

@@ -586,10 +586,12 @@ def test_flatpak_kde_target_applies_override_syncs_kdeglobals_and_emits_dbus(tmp
 
     overrides_path = tmp_path / "flatpak" / "overrides" / "global"
     var_app_dir = tmp_path / "var" / "app"
+    shared_xdg_dir = tmp_path / "config" / "kameleon" / "flatpak-xdg"
     target = FlatpakKdeTarget(
         kdeglobals_path=kdeglobals,
         overrides_path=overrides_path,
         var_app_dir=var_app_dir,
+        shared_xdg_dir=shared_xdg_dir,
     )
     renderer = TemplateRenderer()
     palette = get_preset("catppuccin-mocha")
@@ -633,6 +635,8 @@ def test_flatpak_kde_target_applies_override_syncs_kdeglobals_and_emits_dbus(tmp
         "--user",
         "--nofilesystem=xdg-config/kdeglobals",
         "--filesystem=xdg-data/color-schemes:ro",
+        "--filesystem=xdg-config/kameleon/flatpak-xdg:ro",
+        f"--env=XDG_CONFIG_DIRS=/app/etc/xdg:{shared_xdg_dir}:/etc/xdg",
     ]
     assert calls[1] == ["/usr/bin/flatpak", "list", "--app", "--columns=application,runtime"]
     assert calls[2][0] == "/usr/bin/dbus-send"
@@ -640,6 +644,7 @@ def test_flatpak_kde_target_applies_override_syncs_kdeglobals_and_emits_dbus(tmp
     assert calls[3][0] == "/usr/bin/gdbus"
     assert "org.kde.kconfig.notify.ConfigChanged" in calls[3]
 
+    assert (shared_xdg_dir / "kdeglobals").read_text(encoding="utf-8") == kdeglobals.read_text(encoding="utf-8")
     assert (var_app_dir / "org.kde.marknote" / "config" / "kdeglobals").read_text(encoding="utf-8") == kdeglobals.read_text(encoding="utf-8")
     assert (var_app_dir / "org.qbittorrent.qBittorrent" / "config" / "kdeglobals").read_text(encoding="utf-8") == kdeglobals.read_text(encoding="utf-8")
     assert not (var_app_dir / "org.gnome.Epiphany").exists()
@@ -650,19 +655,25 @@ def test_flatpak_kde_target_skips_override_when_already_configured(tmp_path: Pat
     kdeglobals = tmp_path / "kdeglobals"
     kdeglobals.write_text("[General]\nColorScheme=Kameleon_A\n", encoding="utf-8")
 
+    shared_xdg_dir = tmp_path / "config" / "kameleon" / "flatpak-xdg"
     overrides_path = tmp_path / "overrides" / "global"
     overrides_path.parent.mkdir(parents=True)
     overrides_path.write_text(
-        "[Context]\nfilesystems=xdg-config/gtk-4.0:ro;!xdg-config/kdeglobals;xdg-data/color-schemes:ro;\n",
+        "[Context]\n"
+        "filesystems=xdg-config/gtk-4.0:ro;!xdg-config/kdeglobals;xdg-data/color-schemes:ro;xdg-config/kameleon/flatpak-xdg:ro;\n"
+        "\n"
+        "[Environment]\n"
+        f"XDG_CONFIG_DIRS=/app/etc/xdg:{shared_xdg_dir}:/etc/xdg\n",
         encoding="utf-8",
     )
-    assert has_flatpak_kde_override(overrides_path) is True
+    assert has_flatpak_kde_override(overrides_path, shared_xdg_dir) is True
 
     var_app_dir = tmp_path / "var" / "app"
     target = FlatpakKdeTarget(
         kdeglobals_path=kdeglobals,
         overrides_path=overrides_path,
         var_app_dir=var_app_dir,
+        shared_xdg_dir=shared_xdg_dir,
     )
     renderer = TemplateRenderer()
     palette = get_preset("catppuccin-latte")
@@ -691,6 +702,96 @@ def test_flatpak_kde_target_skips_override_when_already_configured(tmp_path: Pat
     assert all(cmd[:2] != ["/usr/bin/flatpak", "override"] for cmd in calls)
 
 
+def test_flatpak_kde_sync_only_if_changed_and_preserves_existing_xdg_config_dirs(tmp_path: Path) -> None:
+    kdeglobals = tmp_path / "kdeglobals"
+    kdeglobals.write_text("[General]\nColorScheme=Kameleon_A\n", encoding="utf-8")
+
+    shared_xdg_dir = tmp_path / "config" / "kameleon" / "flatpak-xdg"
+    overrides_path = tmp_path / "overrides" / "global"
+    overrides_path.parent.mkdir(parents=True)
+    overrides_path.write_text(
+        "[Context]\nfilesystems=!xdg-config/kdeglobals;xdg-data/color-schemes:ro;\n"
+        "[Environment]\nXDG_CONFIG_DIRS=/app/etc/xdg:/custom/xdg:/etc/xdg\n",
+        encoding="utf-8",
+    )
+    assert has_flatpak_kde_override(overrides_path, shared_xdg_dir) is False
+
+    var_app_dir = tmp_path / "var" / "app"
+    target = FlatpakKdeTarget(
+        kdeglobals_path=kdeglobals,
+        overrides_path=overrides_path,
+        var_app_dir=var_app_dir,
+        shared_xdg_dir=shared_xdg_dir,
+    )
+
+    calls: list[list[str]] = []
+
+    def fake_which(name: str) -> str | None:
+        return {"flatpak": "/usr/bin/flatpak", "dbus-send": "/usr/bin/dbus-send", "gdbus": "/usr/bin/gdbus"}.get(name)
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd[:2] == ["/usr/bin/flatpak", "list"]:
+            return subprocess.CompletedProcess(cmd, 0, "org.kde.drawy\torg.kde.Platform/x86_64/6.11\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.targets.flatpak_kde.shutil.which", side_effect=fake_which),
+        patch("kameleon.targets.flatpak_kde.subprocess.run", side_effect=fake_run),
+    ):
+        res1 = target.sync(emit_signals=True, only_if_changed=True)
+        assert res1.applied is True
+        assert f"--env=XDG_CONFIG_DIRS=/app/etc/xdg:{shared_xdg_dir}:/custom/xdg:/etc/xdg" in calls[0]
+
+        # simulate override now present; second sync with unchanged files skips dbus reload signals
+        overrides_path.write_text(
+            "[Context]\n"
+            "filesystems=!xdg-config/kdeglobals;xdg-data/color-schemes:ro;xdg-config/kameleon/flatpak-xdg:ro;\n"
+            "[Environment]\n"
+            f"XDG_CONFIG_DIRS=/app/etc/xdg:{shared_xdg_dir}:/custom/xdg:/etc/xdg\n",
+            encoding="utf-8",
+        )
+        calls.clear()
+        res2 = target.sync(emit_signals=True, only_if_changed=True)
+        assert res2.applied is True
+        assert "already up to date" in res2.message
+        assert calls == [["/usr/bin/flatpak", "list", "--app", "--columns=application,runtime"]]
+
+
+def test_daemon_sync_flatpak_kde_respects_config_toggle(tmp_path: Path) -> None:
+    appletsrc = tmp_path / "plasma-org.kde.plasma.desktop-appletsrc"
+    appletsrc.write_text("", encoding="utf-8")
+
+    target = FlatpakKdeTarget(
+        kdeglobals_path=tmp_path / "kdeglobals",
+        overrides_path=tmp_path / "global",
+        var_app_dir=tmp_path / "var" / "app",
+        shared_xdg_dir=tmp_path / "flatpak-xdg",
+    )
+
+    daemon_disabled = KameleonDaemon(
+        config=Config(enable_flatpak_kde=False),
+        appletsrc_path=appletsrc,
+        socket_path=tmp_path / "k1.sock",
+        flatpak_target=target,
+        flatpak_app_dirs=[],
+    )
+    with patch.object(target, "sync") as mock_sync:
+        daemon_disabled.sync_flatpak_kde()
+        mock_sync.assert_not_called()
+
+    daemon_enabled = KameleonDaemon(
+        config=Config(enable_flatpak_kde=True),
+        appletsrc_path=appletsrc,
+        socket_path=tmp_path / "k2.sock",
+        flatpak_target=target,
+        flatpak_app_dirs=[],
+    )
+    with patch.object(target, "sync") as mock_sync:
+        daemon_enabled.sync_flatpak_kde(only_if_changed=True)
+        mock_sync.assert_called_once_with(emit_signals=True, only_if_changed=True)
+
+
 def test_flatpak_kde_target_handles_missing_flatpak_and_missing_kdeglobals(tmp_path: Path) -> None:
     renderer = TemplateRenderer()
     palette = get_preset("catppuccin-mocha")
@@ -700,6 +801,7 @@ def test_flatpak_kde_target_handles_missing_flatpak_and_missing_kdeglobals(tmp_p
         kdeglobals_path=tmp_path / "missing-kdeglobals",
         overrides_path=tmp_path / "overrides" / "global",
         var_app_dir=tmp_path / "var" / "app",
+        shared_xdg_dir=tmp_path / "flatpak-xdg",
     )
 
     with patch("kameleon.targets.flatpak_kde.shutil.which", return_value=None):
