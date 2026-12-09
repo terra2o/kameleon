@@ -20,6 +20,7 @@ KCM.SimpleKCM {
             enable_gtk4: enableGtk4.checked,
             enable_pywalfox: enablePywalfox.checked,
             enable_vesktop: enableVesktop.checked,
+            enable_fluxer: enableFluxer.checked,
             enable_emacs: enableEmacs.checked,
             enable_ghostty: enableGhostty.checked,
             enable_konsole: enableKonsole.checked,
@@ -44,6 +45,7 @@ KCM.SimpleKCM {
             enableGtk4.checked = cfg.enable_gtk4 !== false;
             enablePywalfox.checked = cfg.enable_pywalfox !== false;
             enableVesktop.checked = cfg.enable_vesktop !== false;
+            enableFluxer.checked = cfg.enable_fluxer !== false;
             enableEmacs.checked = cfg.enable_emacs !== false;
             enableGhostty.checked = cfg.enable_ghostty !== false;
             enableKonsole.checked = cfg.enable_konsole !== false;
@@ -102,6 +104,12 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: enableVesktop
             text: i18n("Vesktop / Vencord")
+            onToggled: page._markDirty()
+        }
+
+        QQC2.CheckBox {
+            id: enableFluxer
+            text: i18n("Fluxer")
             onToggled: page._markDirty()
         }
 

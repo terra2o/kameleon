@@ -1,6 +1,7 @@
 from kameleon.targets.base import Target, TargetResult
 from kameleon.targets.emacs import EmacsTarget
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget
+from kameleon.targets.fluxer import FluxerTarget
 from kameleon.targets.ghostty import GhosttyTarget
 from kameleon.targets.godot import GodotTarget
 from kameleon.targets.gtk4 import Gtk4Target
@@ -19,6 +20,7 @@ __all__ = [
     "PywalfoxTarget",
     "EmacsTarget",
     "VesktopTarget",
+    "FluxerTarget",
     "GhosttyTarget",
     "KonsoleTarget",
     "KateTarget",

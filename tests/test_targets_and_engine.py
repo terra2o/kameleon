@@ -18,6 +18,7 @@ from kameleon.schema import Config, KameleonState, load_state, save_state
 from kameleon.sources.presets import get_preset
 from kameleon.targets.emacs import EmacsTarget, resolve_emacs_theme_path
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget, has_flatpak_kde_override
+from kameleon.targets.fluxer import FluxerTarget, resolve_fluxer_theme_path
 from kameleon.targets.ghostty import GhosttyTarget, resolve_ghostty_theme_path
 from kameleon.targets.godot import (
     GodotTarget,
@@ -354,6 +355,7 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
         enable_pywalfox=False,
         enable_emacs=True,
         enable_vesktop=True,
+        enable_fluxer=False,
         enable_ghostty=False,
         enable_konsole=False,
         enable_kate=False,
@@ -367,6 +369,89 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
     assert targets[0].theme_path == emacs_out
     assert isinstance(targets[1], VesktopTarget)
     assert targets[1].theme_path == vesktop_out
+
+
+def test_fluxer_target_renders_css_for_dark_and_light(tmp_path: Path) -> None:
+    theme_file = tmp_path / "fluxer" / "themes" / "kameleon.css"
+    target = FluxerTarget(theme_path=theme_file)
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    res_dark = target.apply(get_preset("catppuccin-mocha"), renderer, state)
+    assert res_dark.applied is True
+    assert not res_dark.warnings
+    dark_css = theme_file.read_text(encoding="utf-8")
+    assert "@name Kameleon" in dark_css
+    assert "color-scheme: dark;" in dark_css
+    assert "--background-primary: #1e1e2e;" in dark_css
+    assert "--background-textarea: #242437;" in dark_css
+    assert "--channel-header-background: #1e1e2e;" in dark_css
+    assert "--guild-list-foreground: #313244;" in dark_css
+    assert "--brand-primary: #cba6f7;" in dark_css
+    assert "--text-primary: #f2f2f2;" in dark_css
+    assert "--text-chat: #f2f2f2;" in dark_css
+    assert "--text-chat-muted: #b8b8b8;" in dark_css
+    assert "--icon-primary: #ffffff;" in dark_css
+    assert "--status-online: #a6e3a1;" in dark_css
+    assert "--background-modifier-hover: rgba(" in dark_css
+    assert "[data-flx-mentioned]" in dark_css
+
+    res_light = target.apply(get_preset("catppuccin-latte"), renderer, state)
+    assert res_light.applied is True
+    light_css = theme_file.read_text(encoding="utf-8")
+    assert "color-scheme: light;" in light_css
+    assert "--background-primary: #eff1f5;" in light_css
+    assert "--guild-list-foreground: #ccd0da;" in light_css
+    assert "--brand-primary: #8839ef;" in light_css
+    assert "--text-primary: #181818;" in light_css
+    assert "--text-chat: #181818;" in light_css
+    assert "--text-chat-muted: #4a4a4a;" in light_css
+    assert "--icon-primary: #111111;" in light_css
+
+
+def test_fluxer_path_resolution(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    xdg = home / ".config"
+
+    # defaults to native xdg path when neither exists
+    assert resolve_fluxer_theme_path(home=home, xdg_config_home=xdg) == xdg / "fluxer" / "themes" / "kameleon.css"
+
+    # detects flatpak install if native dir is absent
+    flatpak_app = home / ".var" / "app" / "app.fluxer.Fluxer"
+    flatpak_app.mkdir(parents=True)
+    assert (
+        resolve_fluxer_theme_path(home=home, xdg_config_home=xdg)
+        == flatpak_app / "config" / "fluxer" / "themes" / "kameleon.css"
+    )
+
+    # prefers native xdg dir when present
+    (xdg / "fluxer").mkdir(parents=True)
+    assert resolve_fluxer_theme_path(home=home, xdg_config_home=xdg) == xdg / "fluxer" / "themes" / "kameleon.css"
+
+    custom = tmp_path / "custom-fluxer.css"
+    assert resolve_fluxer_theme_path(override=custom, home=home, xdg_config_home=xdg) == custom
+
+
+def test_default_targets_honors_fluxer_config(tmp_path: Path) -> None:
+    fluxer_out = tmp_path / "custom-fluxer.css"
+    cfg = Config(
+        enable_plasma=False,
+        enable_flatpak_kde=False,
+        enable_gtk4=False,
+        enable_pywalfox=False,
+        enable_emacs=False,
+        enable_vesktop=False,
+        enable_fluxer=True,
+        enable_ghostty=False,
+        enable_konsole=False,
+        enable_kate=False,
+        enable_godot=False,
+        fluxer_theme_path=str(fluxer_out),
+    )
+    targets = default_targets(cfg)
+    assert [t.name for t in targets] == ["fluxer"]
+    assert isinstance(targets[0], FluxerTarget)
+    assert targets[0].theme_path == fluxer_out
 
 
 def test_ghostty_target_renders_theme_and_reloads(tmp_path: Path) -> None:
@@ -494,6 +579,7 @@ def test_default_targets_honors_ghostty_and_konsole_config(tmp_path: Path) -> No
         enable_pywalfox=False,
         enable_emacs=False,
         enable_vesktop=False,
+        enable_fluxer=False,
         enable_ghostty=True,
         enable_konsole=True,
         enable_kate=False,
@@ -848,6 +934,7 @@ def test_default_targets_honors_flatpak_kde_config() -> None:
         enable_pywalfox=False,
         enable_emacs=False,
         enable_vesktop=False,
+        enable_fluxer=False,
         enable_ghostty=False,
         enable_konsole=False,
         enable_kate=False,
@@ -931,6 +1018,7 @@ def test_default_targets_honors_kate_config(tmp_path: Path) -> None:
         enable_pywalfox=False,
         enable_emacs=False,
         enable_vesktop=False,
+        enable_fluxer=False,
         enable_ghostty=False,
         enable_konsole=False,
         enable_kate=True,
@@ -1125,6 +1213,7 @@ def test_default_targets_honors_godot_config(tmp_path: Path) -> None:
         enable_pywalfox=False,
         enable_emacs=False,
         enable_vesktop=False,
+        enable_fluxer=False,
         enable_ghostty=False,
         enable_konsole=False,
         enable_kate=False,

@@ -20,6 +20,7 @@ from kameleon.sources.presets import get_paired_preset, get_preset
 from kameleon.targets.base import Target, TargetResult
 from kameleon.targets.emacs import EmacsTarget
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget
+from kameleon.targets.fluxer import FluxerTarget
 from kameleon.targets.ghostty import GhosttyTarget
 from kameleon.targets.godot import GodotTarget
 from kameleon.targets.gtk4 import Gtk4Target, sync_gsettings_color_scheme
@@ -46,6 +47,9 @@ def default_targets(config: Config) -> list[Target]:
     if config.enable_vesktop:
         vesktop_path = Path(config.vesktop_theme_path) if config.vesktop_theme_path else None
         targets.append(VesktopTarget(theme_path=vesktop_path))
+    if config.enable_fluxer:
+        fluxer_path = Path(config.fluxer_theme_path) if config.fluxer_theme_path else None
+        targets.append(FluxerTarget(theme_path=fluxer_path))
     if config.enable_ghostty:
         ghostty_path = Path(config.ghostty_theme_path) if config.ghostty_theme_path else None
         targets.append(GhosttyTarget(theme_path=ghostty_path))

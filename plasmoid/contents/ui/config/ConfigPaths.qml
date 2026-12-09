@@ -25,6 +25,7 @@ KCM.SimpleKCM {
         backend.saveConfig({
             emacs_theme_path: _emptyToNull(emacsPath.text),
             vesktop_theme_path: _emptyToNull(vesktopPath.text),
+            fluxer_theme_path: _emptyToNull(fluxerPath.text),
             ghostty_theme_path: _emptyToNull(ghosttyPath.text),
             konsole_scheme_path: _emptyToNull(konsolePath.text),
             kate_theme_path: _emptyToNull(katePath.text),
@@ -46,6 +47,7 @@ KCM.SimpleKCM {
             page._loading = true;
             emacsPath.text = cfg.emacs_theme_path || "";
             vesktopPath.text = cfg.vesktop_theme_path || "";
+            fluxerPath.text = cfg.fluxer_theme_path || "";
             ghosttyPath.text = cfg.ghostty_theme_path || "";
             konsolePath.text = cfg.konsole_scheme_path || "";
             katePath.text = cfg.kate_theme_path || "";
@@ -101,6 +103,14 @@ KCM.SimpleKCM {
         QQC2.TextField {
             id: vesktopPath
             Kirigami.FormData.label: i18n("Vesktop theme path:")
+            Layout.fillWidth: true
+            placeholderText: i18n("Default")
+            onTextEdited: page._markDirty()
+        }
+
+        QQC2.TextField {
+            id: fluxerPath
+            Kirigami.FormData.label: i18n("Fluxer theme path:")
             Layout.fillWidth: true
             placeholderText: i18n("Default")
             onTextEdited: page._markDirty()

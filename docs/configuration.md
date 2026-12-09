@@ -27,6 +27,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `enable_pywalfox` | `bool` | `true` | Enable the Firefox (`pywalfox`) target. |
 | `enable_emacs` | `bool` | `true` | Enable the Emacs / Doom Emacs target. |
 | `enable_vesktop` | `bool` | `true` | Enable the Vesktop target. |
+| `enable_fluxer` | `bool` | `true` | Enable the Fluxer target. |
 | `enable_ghostty` | `bool` | `true` | Enable the Ghostty target. |
 | `enable_konsole` | `bool` | `true` | Enable the Konsole target. |
 | `enable_kate` | `bool` | `true` | Enable the Kate / KSyntaxHighlighting target. |
@@ -36,6 +37,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `light_wallpaper` | `string \| null` | `null` | Wallpaper image path applied when switching to light mode. |
 | `emacs_theme_path` | `string \| null` | `null` | Custom output path for `kameleon-theme.el`. |
 | `vesktop_theme_path` | `string \| null` | `null` | Custom output path for `kameleon.theme.css`. |
+| `fluxer_theme_path` | `string \| null` | `null` | Custom output path for Fluxer's `kameleon.css`. |
 | `ghostty_theme_path` | `string \| null` | `null` | Custom output path for Ghostty's theme file. |
 | `konsole_scheme_path` | `string \| null` | `null` | Custom output path for Konsole's `.colorscheme` file. |
 | `kate_theme_path` | `string \| null` | `null` | Custom output path for Kate's `.theme` file. |
@@ -55,6 +57,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
   "enable_pywalfox": true,
   "enable_emacs": true,
   "enable_vesktop": true,
+  "enable_fluxer": true,
   "enable_ghostty": true,
   "enable_konsole": true,
   "enable_kate": true,
@@ -174,6 +177,7 @@ To customize the generated theme for any target, place a file with the same file
 | Firefox (`pywalfox`) | `pywal.json.j2` |
 | Emacs / Doom Emacs | `emacs-theme.el.j2` |
 | Vesktop | `vesktop.theme.css.j2` |
+| Fluxer | `fluxer.theme.css.j2` |
 | Ghostty | `ghostty.conf.j2` |
 | Konsole | `konsole.colorscheme.j2` |
 | Kate | `kate.theme.j2` |

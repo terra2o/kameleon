@@ -86,6 +86,7 @@ def test_all_24_builtin_presets_pairing_contrast_and_templates() -> None:
         "pywal.json.j2",
         "emacs-theme.el.j2",
         "vesktop.theme.css.j2",
+        "fluxer.theme.css.j2",
         "ghostty.conf.j2",
         "konsole.colorscheme.j2",
         "kate.theme.j2",

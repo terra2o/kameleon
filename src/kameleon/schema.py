@@ -163,6 +163,7 @@ class Config(BaseModel):
     enable_pywalfox: bool = True
     enable_emacs: bool = True
     enable_vesktop: bool = True
+    enable_fluxer: bool = True
     enable_ghostty: bool = True
     enable_konsole: bool = True
     enable_kate: bool = True
@@ -172,6 +173,7 @@ class Config(BaseModel):
     light_wallpaper: str | None = None
     emacs_theme_path: str | None = None
     vesktop_theme_path: str | None = None
+    fluxer_theme_path: str | None = None
     ghostty_theme_path: str | None = None
     konsole_scheme_path: str | None = None
     kate_theme_path: str | None = None

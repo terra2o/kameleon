@@ -96,6 +96,21 @@ If `pywalfox` is not found in `PATH`, `kameleon` still writes `~/.cache/wal/colo
 
 ---
 
+## Fluxer
+
+- **Config toggle**: `enable_fluxer` (default: `true`)
+- **Path override**: `fluxer_theme_path`
+- **Output path**:
+  1. `$XDG_CONFIG_HOME/fluxer/themes/kameleon.css` (native / AUR / AppImage install, default)
+  2. `~/.var/app/app.fluxer.Fluxer/config/fluxer/themes/kameleon.css` (Flatpak install, used automatically when the native directory is absent)
+- **Live reload**: Automatic once the themes folder is imported in Fluxer desktop (Fluxer watches imported CSS folders for changes on disk).
+- **One-time setup**:
+  1. Run `kameleon preset catppuccin-mocha` (or any theme command) once so `kameleon.css` exists.
+  2. In Fluxer desktop, open **User Settings -> Themes** and import `~/.config/fluxer/themes/` (or your custom themes folder).
+  3. If a custom CSS override ever breaks the layout, press `Ctrl+Alt+Shift+K` in Fluxer to toggle custom CSS off.
+
+---
+
 ## Ghostty
 
 - **Config toggle**: `enable_ghostty` (default: `true`)
