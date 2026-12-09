@@ -83,17 +83,18 @@ kameleon plasmoid install            # install or upgrade the KDE Plasma 6 widge
 
 ## Supported Targets
 
-| Target | Output Path | Live Reload | One-Time Setup |
-| --- | --- | --- | --- |
-| **KDE Plasma 6** | `~/.local/share/color-schemes/Kameleon_{A,B}.colors` | Automatic (`plasma-apply-colorscheme`) | None |
-| **Flatpak KDE** | `~/.var/app/<app-id>/config/kdeglobals` | Automatic (Flatpak override + D-Bus) | Automatic (restart open apps once) |
-| **GTK4** | `~/.config/gtk-4.0/gtk.css` | Automatic (`gsettings` color-scheme) | None |
-| **Firefox** | `~/.cache/wal/colors.json` | Automatic (`pywalfox`) | Install Pywalfox extension & CLI |
-| **Emacs / Doom** | `~/.config/doom/themes/kameleon-theme.el` (or Emacs themes dir) | Automatic (`emacsclient` if running) | Load `kameleon` theme in config |
-| **Vesktop** | `~/.config/vesktop/themes/kameleon.theme.css` (or Flatpak path) | Automatic (Vencord watcher) | Enable **Kameleon** in Vencord Themes |
-| **Ghostty** | `~/.config/ghostty/themes/kameleon` | Automatic (`SIGUSR2` via `pkill`) | Add `theme = kameleon` to Ghostty config |
-| **Konsole** | `~/.local/share/konsole/Kameleon.colorscheme` | New tabs/windows | Select **Kameleon** in Konsole profile |
-| **Kate** | `~/.local/share/org.kde.syntax-highlighting/themes/kameleon.theme` (or Flatpak path) | New windows / re-select theme | Select **Kameleon** in Kate Color Theme settings |
+| Target           | Output Path                                                                                     | Live Reload                                      | One-Time Setup                                            |
+|------------------|-------------------------------------------------------------------------------------------------|--------------------------------------------------|-----------------------------------------------------------|
+| **KDE Plasma 6** | `~/.local/share/color-schemes/Kameleon_{A,B}.colors`                                            | Automatic (`plasma-apply-colorscheme`)           | None                                                      |
+| **Flatpak KDE**  | `~/.var/app/<app-id>/config/kdeglobals`                                                         | Automatic (Flatpak override + D-Bus)             | Automatic (restart open apps once)                        |
+| **GTK4**         | `~/.config/gtk-4.0/gtk.css`                                                                     | Automatic (`gsettings` color-scheme)             | None                                                      |
+| **Firefox**      | `~/.cache/wal/colors.json`                                                                      | Automatic (`pywalfox`)                           | Install Pywalfox extension & CLI                          |
+| **Emacs / Doom** | `~/.config/doom/themes/kameleon-theme.el` (or Emacs themes dir)                                 | Automatic (`emacsclient` if running)             | Load `kameleon` theme in config                           |
+| **Vesktop**      | `~/.config/vesktop/themes/kameleon.theme.css` (or Flatpak path)                                 | Automatic (Vencord watcher)                      | Enable **Kameleon** in Vencord Themes                     |
+| **Fluxer**       | `~/.config/fluxer/themes/kameleon.css` (or Flatpak path)                                        | Automatic (imported folder watcher)              | Import `~/.config/fluxer/themes/` in Fluxer Themes        |
+| **Ghostty**      | `~/.config/ghostty/themes/kameleon`                                                             | Automatic (`SIGUSR2` via `pkill`)                | Add `theme = kameleon` to Ghostty config                  |
+| **Konsole**      | `~/.local/share/konsole/Kameleon.colorscheme`                                                   | New tabs/windows                                 | Select **Kameleon** in Konsole profile                    |
+| **Kate**         | `~/.local/share/org.kde.syntax-highlighting/themes/kameleon.theme` (or Flatpak path)            | New windows / re-select theme                    | Select **Kameleon** in Kate Color Theme settings          |
 | **Godot Editor** | `~/.config/godot/text_editor_themes/Kameleon.tet` + `editor_settings-4*.tres` (or Flatpak path) | Next Godot launch (daemon auto-re-syncs on exit) | None (patched automatically in `editor_settings-4*.tres`) |
 
 See [docs/targets.md](docs/targets.md) for full per-target setup instructions.
