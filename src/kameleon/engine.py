@@ -21,6 +21,7 @@ from kameleon.targets.base import Target, TargetResult
 from kameleon.targets.emacs import EmacsTarget
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget
 from kameleon.targets.ghostty import GhosttyTarget
+from kameleon.targets.godot import GodotTarget
 from kameleon.targets.gtk4 import Gtk4Target, sync_gsettings_color_scheme
 from kameleon.targets.kate import KateTarget
 from kameleon.targets.konsole import KonsoleTarget
@@ -54,6 +55,9 @@ def default_targets(config: Config) -> list[Target]:
     if config.enable_kate:
         kate_path = Path(config.kate_theme_path) if config.kate_theme_path else None
         targets.append(KateTarget(theme_path=kate_path))
+    if config.enable_godot:
+        godot_dir = Path(config.godot_config_dir) if config.godot_config_dir else None
+        targets.append(GodotTarget(config_dir=godot_dir))
     return targets
 
 

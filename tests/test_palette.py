@@ -1,4 +1,6 @@
+import configparser
 import json
+import re
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -87,6 +89,7 @@ def test_all_24_builtin_presets_pairing_contrast_and_templates() -> None:
         "ghostty.conf.j2",
         "konsole.colorscheme.j2",
         "kate.theme.j2",
+        "godot.tet.j2",
     ]
 
     for name, meta in builtin_meta.items():
@@ -122,6 +125,15 @@ def test_all_24_builtin_presets_pairing_contrast_and_templates() -> None:
             assert rendered.strip(), f"{name} rendered empty output for {tpl}"
             if tpl.endswith(".json.j2") or tpl == "kate.theme.j2":
                 json.loads(rendered)
+            elif tpl == "godot.tet.j2":
+                parser = configparser.ConfigParser(interpolation=None)
+                parser.optionxform = str  # type: ignore[assignment]
+                parser.read_string(rendered)
+                assert parser.has_section("color_theme")
+                items = dict(parser.items("color_theme"))
+                assert len(items) >= 40
+                for key, val in items.items():
+                    assert re.fullmatch(r'"[0-9a-f]{8}"', val), f"{name} bad godot color {key}={val!r}"
 
 
 def test_unknown_preset_raises_key_error() -> None:

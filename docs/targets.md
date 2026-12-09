@@ -143,3 +143,18 @@ If `pywalfox` is not found in `PATH`, `kameleon` still writes `~/.cache/wal/colo
   1. Run `kameleon` once (e.g. `kameleon preset catppuccin-mocha`) so `kameleon.theme` is created.
   2. In Kate, open **Settings -> Color Theme** (or **Settings -> Configure Kate -> Color Themes**) and select **Kameleon**.
   3. Because the theme uses KDE's `KSyntaxHighlighting` format, it is also available in KWrite, KDevelop, and other `KTextEditor`-based apps.
+
+---
+
+## Godot Editor
+
+- **Config toggle**: `enable_godot` (default: `true`)
+- **Path override**: `godot_config_dir`
+- **Config directory**:
+  1. `$XDG_CONFIG_HOME/godot` (native install, default `~/.config/godot`)
+  2. `~/.var/app/org.godotengine.Godot/config/godot` (Flatpak install, used automatically when the native directory is absent)
+- **Output files**:
+  - `<godot_config_dir>/text_editor_themes/Kameleon.tet` (Godot 4 script editor syntax theme)
+  - Existing `<godot_config_dir>/editor_settings-4*.tres` files (patched in-place for `interface/theme/color_preset` on Godot 4.6+ or `interface/theme/preset` on Godot 4.0-4.5, `interface/theme/base_color`, `interface/theme/accent_color`, `interface/theme/contrast`, `interface/theme/icon_saturation`, `text_editor/theme/color_theme = "Kameleon"`, and `text_editor/theme/highlighting/*`)
+- **Live reload**: Takes effect on the next Godot launch. If you switch themes while Godot is running, Godot overwrites `editor_settings-4*.tres` on exit; `kameleon-daemon` watches `editor_settings-4*.tres` and automatically re-applies the active Kameleon theme (preserving all other Godot settings) so reopening Godot immediately picks up the new theme.
+- **One-time manual setup**: None (if `editor_settings-4*.tres` already exists, both the UI theme and the **Kameleon** script editor theme are selected automatically). If you haven't launched Godot yet, open it once so it creates `editor_settings-4*.tres`, close it, and re-run `kameleon`.

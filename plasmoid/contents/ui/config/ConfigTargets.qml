@@ -23,7 +23,8 @@ KCM.SimpleKCM {
             enable_emacs: enableEmacs.checked,
             enable_ghostty: enableGhostty.checked,
             enable_konsole: enableKonsole.checked,
-            enable_kate: enableKate.checked
+            enable_kate: enableKate.checked,
+            enable_godot: enableGodot.checked
         });
     }
 
@@ -47,6 +48,7 @@ KCM.SimpleKCM {
             enableGhostty.checked = cfg.enable_ghostty !== false;
             enableKonsole.checked = cfg.enable_konsole !== false;
             enableKate.checked = cfg.enable_kate !== false;
+            enableGodot.checked = cfg.enable_godot !== false;
             page._loading = false;
         }
 
@@ -125,6 +127,12 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: enableKate
             text: i18n("Kate / KSyntaxHighlighting")
+            onToggled: page._markDirty()
+        }
+
+        QQC2.CheckBox {
+            id: enableGodot
+            text: i18n("Godot Editor")
             onToggled: page._markDirty()
         }
     }

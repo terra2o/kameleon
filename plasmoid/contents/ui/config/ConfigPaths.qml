@@ -28,6 +28,7 @@ KCM.SimpleKCM {
             ghostty_theme_path: _emptyToNull(ghosttyPath.text),
             konsole_scheme_path: _emptyToNull(konsolePath.text),
             kate_theme_path: _emptyToNull(katePath.text),
+            godot_config_dir: _emptyToNull(godotPath.text),
             templates_dir: _emptyToNull(templatesDir.text)
         });
     }
@@ -48,6 +49,7 @@ KCM.SimpleKCM {
             ghosttyPath.text = cfg.ghostty_theme_path || "";
             konsolePath.text = cfg.konsole_scheme_path || "";
             katePath.text = cfg.kate_theme_path || "";
+            godotPath.text = cfg.godot_config_dir || "";
             templatesDir.text = cfg.templates_dir || "";
             if (cfg._meta) {
                 page._presetsDir = cfg._meta.presets_dir || "";
@@ -123,6 +125,14 @@ KCM.SimpleKCM {
         QQC2.TextField {
             id: katePath
             Kirigami.FormData.label: i18n("Kate theme path:")
+            Layout.fillWidth: true
+            placeholderText: i18n("Default")
+            onTextEdited: page._markDirty()
+        }
+
+        QQC2.TextField {
+            id: godotPath
+            Kirigami.FormData.label: i18n("Godot config dir:")
             Layout.fillWidth: true
             placeholderText: i18n("Default")
             onTextEdited: page._markDirty()

@@ -94,6 +94,7 @@ kameleon plasmoid install            # install or upgrade the KDE Plasma 6 widge
 | **Ghostty** | `~/.config/ghostty/themes/kameleon` | Automatic (`SIGUSR2` via `pkill`) | Add `theme = kameleon` to Ghostty config |
 | **Konsole** | `~/.local/share/konsole/Kameleon.colorscheme` | New tabs/windows | Select **Kameleon** in Konsole profile |
 | **Kate** | `~/.local/share/org.kde.syntax-highlighting/themes/kameleon.theme` (or Flatpak path) | New windows / re-select theme | Select **Kameleon** in Kate Color Theme settings |
+| **Godot Editor** | `~/.config/godot/text_editor_themes/Kameleon.tet` + `editor_settings-4*.tres` (or Flatpak path) | Next Godot launch (daemon auto-re-syncs on exit) | None (patched automatically in `editor_settings-4*.tres`) |
 
 See [docs/targets.md](docs/targets.md) for full per-target setup instructions.
 

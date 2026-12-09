@@ -19,6 +19,11 @@ from kameleon.sources.presets import get_preset
 from kameleon.targets.emacs import EmacsTarget, resolve_emacs_theme_path
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget, has_flatpak_kde_override
 from kameleon.targets.ghostty import GhosttyTarget, resolve_ghostty_theme_path
+from kameleon.targets.godot import (
+    GodotTarget,
+    hex_to_godot_color,
+    resolve_godot_config_dir,
+)
 from kameleon.targets.gtk4 import Gtk4Target
 from kameleon.targets.kate import KateTarget, resolve_kate_theme_path
 from kameleon.targets.konsole import KonsoleTarget, resolve_konsole_scheme_path
@@ -352,6 +357,7 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
         enable_ghostty=False,
         enable_konsole=False,
         enable_kate=False,
+        enable_godot=False,
         emacs_theme_path=str(emacs_out),
         vesktop_theme_path=str(vesktop_out),
     )
@@ -491,6 +497,7 @@ def test_default_targets_honors_ghostty_and_konsole_config(tmp_path: Path) -> No
         enable_ghostty=True,
         enable_konsole=True,
         enable_kate=False,
+        enable_godot=False,
         ghostty_theme_path=str(ghostty_out),
         konsole_scheme_path=str(konsole_out),
     )
@@ -844,6 +851,7 @@ def test_default_targets_honors_flatpak_kde_config() -> None:
         enable_ghostty=False,
         enable_konsole=False,
         enable_kate=False,
+        enable_godot=False,
     )
     targets = default_targets(cfg_enabled)
     assert [t.name for t in targets] == ["plasma", "flatpak-kde"]
@@ -926,12 +934,208 @@ def test_default_targets_honors_kate_config(tmp_path: Path) -> None:
         enable_ghostty=False,
         enable_konsole=False,
         enable_kate=True,
+        enable_godot=False,
         kate_theme_path=str(kate_out),
     )
     targets = default_targets(cfg)
     assert [t.name for t in targets] == ["kate"]
     assert isinstance(targets[0], KateTarget)
     assert targets[0].theme_path == kate_out
+
+
+def test_godot_target_writes_tet_and_patches_editor_settings(tmp_path: Path) -> None:
+    godot_dir = tmp_path / "godot"
+    godot_dir.mkdir(parents=True)
+
+    # settings file with Kameleon selected as script editor color theme
+    settings_44 = godot_dir / "editor_settings-4.4.tres"
+    settings_44.write_text(
+        '[gd_resource type="EditorSettings" format=3]\n\n'
+        "[resource]\n"
+        'interface/theme/preset = "Default"\n'
+        "interface/theme/base_color = Color(0.2, 0.2, 0.2, 1)\n"
+        'text_editor/theme/color_theme = "Kameleon"\n'
+        "text_editor/theme/highlighting/keyword_color = Color(0, 0, 0, 1)\n"
+        "run/window_placement/rect = 1\n",
+        encoding="utf-8",
+    )
+
+    # godot 4.6+ settings file uses interface/theme/color_preset
+    settings_46 = godot_dir / "editor_settings-4.6.tres"
+    settings_46.write_text(
+        '[gd_resource type="EditorSettings" format=3]\n\n'
+        "[resource]\n"
+        'interface/theme/color_preset = "Default"\n'
+        'text_editor/theme/color_theme = "Kameleon"\n',
+        encoding="utf-8",
+    )
+
+    # older settings file using a different script editor theme
+    settings_40 = godot_dir / "editor_settings-4.tres"
+    settings_40.write_text(
+        '[gd_resource type="EditorSettings" format=3]\n\n'
+        "[resource]\n"
+        'text_editor/theme/color_theme = "Default"\n'
+        "text_editor/theme/highlighting/keyword_color = Color(0.1, 0.2, 0.3, 1)\n",
+        encoding="utf-8",
+    )
+
+    target = GodotTarget(config_dir=godot_dir, cache_path=tmp_path / "godot-theme.json")
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    mocha = get_preset("catppuccin-mocha")
+    res_dark = target.apply(mocha, renderer, state)
+    assert res_dark.applied is True
+    assert not res_dark.warnings
+    assert "patched 3 editor_settings file(s)" in res_dark.message
+
+    tet_path = godot_dir / "text_editor_themes" / "Kameleon.tet"
+    tet_text = tet_path.read_text(encoding="utf-8")
+    assert "[color_theme]" in tet_text
+    assert 'background_color="1e1e2eff"' in tet_text
+    assert 'keyword_color="cba6f7ff"' in tet_text
+    assert 'string_color="a6e3a1ff"' in tet_text
+    assert 'gdscript/annotation_color=' in tet_text
+
+    # 4.4 gets UI colors, contrast/saturation, and synced highlighting while preserving unrelated keys
+    patched_44 = settings_44.read_text(encoding="utf-8")
+    assert 'interface/theme/preset = "Custom"' in patched_44
+    assert f"interface/theme/base_color = {hex_to_godot_color(mocha.material.background)}" in patched_44
+    assert f"interface/theme/accent_color = {hex_to_godot_color(mocha.material.primary)}" in patched_44
+    assert "interface/theme/contrast = 0.2" in patched_44
+    assert "interface/theme/icon_saturation = 0.6" in patched_44
+    assert 'text_editor/theme/color_theme = "Kameleon"' in patched_44
+    assert f"text_editor/theme/highlighting/keyword_color = {hex_to_godot_color(mocha.material.primary)}" in patched_44
+    assert f"text_editor/theme/highlighting/background_color = {hex_to_godot_color(mocha.material.background)}" in patched_44
+    assert f"text_editor/theme/highlighting/string_placeholder_color = {hex_to_godot_color(mocha.ansi.color3)}" in patched_44
+    assert "run/window_placement/rect = 1" in patched_44
+
+    # 4.6+ uses interface/theme/color_preset instead of interface/theme/preset
+    patched_46 = settings_46.read_text(encoding="utf-8")
+    assert 'interface/theme/color_preset = "Custom"' in patched_46
+    assert "interface/theme/preset =" not in patched_46
+    assert f"interface/theme/base_color = {hex_to_godot_color(mocha.material.background)}" in patched_46
+    assert f"interface/theme/accent_color = {hex_to_godot_color(mocha.material.primary)}" in patched_46
+    assert "interface/theme/contrast = 0.2" in patched_46
+    assert "interface/theme/icon_saturation = 0.6" in patched_46
+    assert f"text_editor/theme/highlighting/keyword_color = {hex_to_godot_color(mocha.material.primary)}" in patched_46
+
+    # 4.0 also gets auto-selected to Kameleon and synced
+    patched_40 = settings_40.read_text(encoding="utf-8")
+    assert 'interface/theme/preset = "Custom"' in patched_40
+    assert 'text_editor/theme/color_theme = "Kameleon"' in patched_40
+    assert f"interface/theme/base_color = {hex_to_godot_color(mocha.material.background)}" in patched_40
+    assert f"interface/theme/accent_color = {hex_to_godot_color(mocha.material.primary)}" in patched_40
+    assert f"text_editor/theme/highlighting/keyword_color = {hex_to_godot_color(mocha.material.primary)}" in patched_40
+
+    # switching to a light preset updates both .tet and .tres files (including light contrast/saturation)
+    latte = get_preset("catppuccin-latte")
+    res_light = target.apply(latte, renderer, state)
+    assert res_light.applied is True
+    assert 'background_color="eff1f5ff"' in tet_path.read_text(encoding="utf-8")
+    light_46 = settings_46.read_text(encoding="utf-8")
+    assert f"interface/theme/base_color = {hex_to_godot_color(latte.material.background)}" in light_46
+    assert f"interface/theme/accent_color = {hex_to_godot_color(latte.material.primary)}" in light_46
+    assert "interface/theme/contrast = 0.06" in light_46
+    assert "interface/theme/icon_saturation = 1.0" in light_46
+
+    # fresh directory with no editor_settings-4*.tres still succeeds cleanly
+    fresh_dir = tmp_path / "fresh-godot"
+    fresh_res = GodotTarget(
+        config_dir=fresh_dir,
+        cache_path=tmp_path / "fresh-godot-theme.json",
+    ).apply(mocha, renderer, state)
+    assert fresh_res.applied is True
+    assert not fresh_res.warnings
+    assert "no editor_settings-4*.tres found" in fresh_res.message
+    assert (fresh_dir / "text_editor_themes" / "Kameleon.tet").is_file()
+
+
+def test_godot_sync_reapplies_after_godot_exit_overwrite(tmp_path: Path) -> None:
+    godot_dir = tmp_path / "godot"
+    godot_dir.mkdir(parents=True)
+    settings_47 = godot_dir / "editor_settings-4.7.tres"
+    settings_47.write_text(
+        '[gd_resource type="EditorSettings" format=3]\n\n'
+        "[resource]\n"
+        'interface/theme/color_preset = "Custom"\n'
+        "interface/theme/base_color = Color(0.1, 0.1, 0.1, 1)\n",
+        encoding="utf-8",
+    )
+
+    cache_file = tmp_path / "godot-theme.json"
+    target = GodotTarget(config_dir=godot_dir, cache_path=cache_file)
+    latte = get_preset("catppuccin-latte")
+    target.apply(latte, TemplateRenderer(), KameleonState())
+    assert cache_file.is_file()
+
+    # simulate running godot exiting and overwriting editor_settings-4.7.tres with old theme + new user pref
+    settings_47.write_text(
+        '[gd_resource type="EditorSettings" format=3]\n\n'
+        "[resource]\n"
+        'interface/theme/color_preset = "Custom"\n'
+        "interface/theme/base_color = Color(0.117647, 0.117647, 0.180392, 1)\n"
+        "interface/theme/contrast = 0.2\n"
+        "interface/editor/main_font_size = 16\n",
+        encoding="utf-8",
+    )
+
+    sync_res = target.sync(only_if_changed=True)
+    assert sync_res.applied is True
+    restored = settings_47.read_text(encoding="utf-8")
+    assert f"interface/theme/base_color = {hex_to_godot_color(latte.material.background)}" in restored
+    assert "interface/theme/contrast = 0.06" in restored
+    assert "interface/editor/main_font_size = 16" in restored
+
+    # second sync is a no-op (prevents watcher loops)
+    noop_res = target.sync(only_if_changed=True)
+    assert noop_res.applied is False
+
+
+def test_godot_path_resolution(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    cfg = home / ".config"
+
+    # defaults to native xdg config path when neither exists
+    assert resolve_godot_config_dir(home=home, xdg_config_home=cfg) == cfg / "godot"
+
+    # detects flatpak install if native dir is absent
+    flatpak_app = home / ".var" / "app" / "org.godotengine.Godot"
+    flatpak_app.mkdir(parents=True)
+    assert (
+        resolve_godot_config_dir(home=home, xdg_config_home=cfg)
+        == flatpak_app / "config" / "godot"
+    )
+
+    # prefers native xdg dir when present
+    (cfg / "godot").mkdir(parents=True)
+    assert resolve_godot_config_dir(home=home, xdg_config_home=cfg) == cfg / "godot"
+
+    custom = tmp_path / "custom-godot"
+    assert resolve_godot_config_dir(override=custom, home=home, xdg_config_home=cfg) == custom
+
+
+def test_default_targets_honors_godot_config(tmp_path: Path) -> None:
+    godot_out = tmp_path / "custom-godot"
+    cfg = Config(
+        enable_plasma=False,
+        enable_flatpak_kde=False,
+        enable_gtk4=False,
+        enable_pywalfox=False,
+        enable_emacs=False,
+        enable_vesktop=False,
+        enable_ghostty=False,
+        enable_konsole=False,
+        enable_kate=False,
+        enable_godot=True,
+        godot_config_dir=str(godot_out),
+    )
+    targets = default_targets(cfg)
+    assert [t.name for t in targets] == ["godot"]
+    assert isinstance(targets[0], GodotTarget)
+    assert targets[0].config_dir == godot_out
+    assert targets[0].theme_path == godot_out / "text_editor_themes" / "Kameleon.tet"
 
 
 def test_apply_plasma_wallpaper_handles_success_missing_file_and_missing_binary(tmp_path: Path) -> None:
