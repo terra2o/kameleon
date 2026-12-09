@@ -19,6 +19,7 @@ from watchdog.observers import Observer
 from kameleon.engine import apply_mode, apply_preset, apply_wallpaper, set_auto_wallpaper
 from kameleon.schema import Config, load_config, load_state
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget
+from kameleon.targets.godot import GodotTarget, is_godot_editor_settings_filename
 
 logger = logging.getLogger("kameleon.daemon")
 
@@ -127,25 +128,34 @@ class DebouncedFileEventHandler(FileSystemEventHandler):
         filenames: set[str] | None = None,
         debounce_ms: int = 300,
         match_directories: bool = False,
+        predicate: Any | None = None,
     ) -> None:
         super().__init__()
         self._on_change = on_change
         self._filenames = filenames
+        self._predicate = predicate
         self._debounce_sec = max(debounce_ms, 50) / 1000.0
         self._match_directories = match_directories
         self._lock = threading.Lock()
         self._timer: threading.Timer | None = None
 
+    def _matches_name(self, name: str) -> bool:
+        if self._predicate is not None:
+            return bool(self._predicate(name))
+        if self._filenames is None:
+            return True
+        return name in self._filenames
+
     def _matches(self, event: FileSystemEvent) -> bool:
         if event.is_directory and not self._match_directories:
             return False
-        if self._filenames is None:
+        if self._filenames is None and self._predicate is None:
             return True
         src_name = Path(os.fsdecode(event.src_path)).name
-        if src_name in self._filenames:
+        if self._matches_name(src_name):
             return True
         dest = getattr(event, "dest_path", None)
-        if dest and Path(os.fsdecode(dest)).name in self._filenames:
+        if dest and self._matches_name(Path(os.fsdecode(dest)).name):
             return True
         return False
 
@@ -201,12 +211,15 @@ class KameleonDaemon:
         socket_path: Path | None = None,
         flatpak_target: FlatpakKdeTarget | None = None,
         flatpak_app_dirs: list[Path] | None = None,
+        godot_target: GodotTarget | None = None,
     ) -> None:
         self.config = config or load_config()
         self.appletsrc_path = appletsrc_path or get_appletsrc_path()
         self.socket_path = socket_path or get_socket_path()
         self.flatpak_target = flatpak_target or FlatpakKdeTarget()
         self.flatpak_app_dirs = flatpak_app_dirs if flatpak_app_dirs is not None else default_flatpak_app_dirs()
+        godot_dir = Path(self.config.godot_config_dir) if self.config.godot_config_dir else None
+        self.godot_target = godot_target or GodotTarget(config_dir=godot_dir)
         self._apply_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._last_wallpaper: str | None = parse_plasma_wallpaper(self.appletsrc_path)
@@ -249,6 +262,20 @@ class KameleonDaemon:
                 logger.info("flatpak-kde sync: %s", res.message)
             except Exception as exc:
                 logger.error("failed to sync flatpak-kde: %s", exc)
+
+    def sync_godot(self, *, only_if_changed: bool = True) -> None:
+        if not self.config.enable_godot:
+            return
+        with self._apply_lock:
+            try:
+                res = self.godot_target.sync(only_if_changed=only_if_changed)
+                if res.warnings:
+                    for warn in res.warnings:
+                        logger.warning("godot sync warning: %s", warn)
+                if res.applied:
+                    logger.info("godot sync: %s", res.message)
+            except Exception as exc:
+                logger.error("failed to sync godot: %s", exc)
 
     def sync_wallpaper_on_startup(self) -> None:
         state = load_state()
@@ -329,6 +356,8 @@ class KameleonDaemon:
                 }
             if action == "reload":
                 self.config = load_config()
+                godot_dir = Path(self.config.godot_config_dir) if self.config.godot_config_dir else None
+                self.godot_target = GodotTarget(config_dir=godot_dir)
                 self._last_wallpaper = parse_plasma_wallpaper(self.appletsrc_path)
                 return {"ok": True}
 
@@ -401,6 +430,16 @@ class KameleonDaemon:
                 self._extra_handlers.append(flatpak_handler)
                 self._observer.schedule(flatpak_handler, str(app_dir), recursive=False)
 
+        if self.config.enable_godot and self.godot_target.config_dir.is_dir():
+            godot_handler = DebouncedFileEventHandler(
+                on_change=lambda: self.sync_godot(only_if_changed=True),
+                predicate=is_godot_editor_settings_filename,
+                debounce_ms=max(self.config.debounce_ms, 300),
+                match_directories=False,
+            )
+            self._extra_handlers.append(godot_handler)
+            self._observer.schedule(godot_handler, str(self.godot_target.config_dir), recursive=False)
+
         self._observer.start()
 
         ipc_thread = threading.Thread(target=self._ipc_loop, daemon=True)
@@ -408,6 +447,7 @@ class KameleonDaemon:
 
         self.sync_wallpaper_on_startup()
         self.sync_flatpak_kde(only_if_changed=True)
+        self.sync_godot(only_if_changed=True)
         logger.info("kameleon daemon started (watching %s, socket %s)", self.appletsrc_path, self.socket_path)
 
         def _on_signal(signum: int, _frame: Any) -> None:

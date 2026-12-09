@@ -166,6 +166,7 @@ class Config(BaseModel):
     enable_ghostty: bool = True
     enable_konsole: bool = True
     enable_kate: bool = True
+    enable_godot: bool = True
     enable_wallpaper_switcher: bool = True
     dark_wallpaper: str | None = None
     light_wallpaper: str | None = None
@@ -174,6 +175,7 @@ class Config(BaseModel):
     ghostty_theme_path: str | None = None
     konsole_scheme_path: str | None = None
     kate_theme_path: str | None = None
+    godot_config_dir: str | None = None
     templates_dir: str | None = None
 
 

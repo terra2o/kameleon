@@ -30,6 +30,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `enable_ghostty` | `bool` | `true` | Enable the Ghostty target. |
 | `enable_konsole` | `bool` | `true` | Enable the Konsole target. |
 | `enable_kate` | `bool` | `true` | Enable the Kate / KSyntaxHighlighting target. |
+| `enable_godot` | `bool` | `true` | Enable the Godot Editor target (`.tet` theme and `editor_settings-4*.tres` UI colors). |
 | `enable_wallpaper_switcher` | `bool` | `true` | Automatically switch the KDE Plasma desktop wallpaper when toggling between light and dark mode. |
 | `dark_wallpaper` | `string \| null` | `null` | Wallpaper image path applied when switching to dark mode. |
 | `light_wallpaper` | `string \| null` | `null` | Wallpaper image path applied when switching to light mode. |
@@ -38,6 +39,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `ghostty_theme_path` | `string \| null` | `null` | Custom output path for Ghostty's theme file. |
 | `konsole_scheme_path` | `string \| null` | `null` | Custom output path for Konsole's `.colorscheme` file. |
 | `kate_theme_path` | `string \| null` | `null` | Custom output path for Kate's `.theme` file. |
+| `godot_config_dir` | `string \| null` | `null` | Custom Godot config directory (defaults to `~/.config/godot` or Flatpak path). |
 | `templates_dir` | `string \| null` | `null` | Custom directory for Jinja2 template overrides (defaults to `~/.config/kameleon/templates`). |
 
 ### Example `config.json`
@@ -56,9 +58,11 @@ All fields are optional; missing fields fall back to their defaults. If `config.
   "enable_ghostty": true,
   "enable_konsole": true,
   "enable_kate": true,
+  "enable_godot": true,
   "ghostty_theme_path": null,
   "konsole_scheme_path": null,
-  "kate_theme_path": null
+  "kate_theme_path": null,
+  "godot_config_dir": null
 }
 ```
 
@@ -173,6 +177,7 @@ To customize the generated theme for any target, place a file with the same file
 | Ghostty | `ghostty.conf.j2` |
 | Konsole | `konsole.colorscheme.j2` |
 | Kate | `kate.theme.j2` |
+| Godot Editor | `godot.tet.j2` |
 
 ### Template Context & Filters
 
