@@ -28,6 +28,7 @@ from kameleon.targets.godot import (
 from kameleon.targets.gtk4 import Gtk4Target
 from kameleon.targets.kate import KateTarget, resolve_kate_theme_path
 from kameleon.targets.konsole import KonsoleTarget, resolve_konsole_scheme_path
+from kameleon.targets.kwi import KwiTarget, resolve_kwi_scheme_paths
 from kameleon.targets.plasma import PlasmaTarget
 from kameleon.targets.pywalfox import PywalfoxTarget
 from kameleon.targets.vesktop import VesktopTarget, resolve_vesktop_theme_path
@@ -358,6 +359,7 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
         enable_fluxer=False,
         enable_ghostty=False,
         enable_konsole=False,
+        enable_kwi=False,
         enable_kate=False,
         enable_godot=False,
         emacs_theme_path=str(emacs_out),
@@ -444,6 +446,7 @@ def test_default_targets_honors_fluxer_config(tmp_path: Path) -> None:
         enable_fluxer=True,
         enable_ghostty=False,
         enable_konsole=False,
+        enable_kwi=False,
         enable_kate=False,
         enable_godot=False,
         fluxer_theme_path=str(fluxer_out),
@@ -582,6 +585,7 @@ def test_default_targets_honors_ghostty_and_konsole_config(tmp_path: Path) -> No
         enable_fluxer=False,
         enable_ghostty=True,
         enable_konsole=True,
+        enable_kwi=False,
         enable_kate=False,
         enable_godot=False,
         ghostty_theme_path=str(ghostty_out),
@@ -937,6 +941,7 @@ def test_default_targets_honors_flatpak_kde_config() -> None:
         enable_fluxer=False,
         enable_ghostty=False,
         enable_konsole=False,
+        enable_kwi=False,
         enable_kate=False,
         enable_godot=False,
     )
@@ -1021,6 +1026,7 @@ def test_default_targets_honors_kate_config(tmp_path: Path) -> None:
         enable_fluxer=False,
         enable_ghostty=False,
         enable_konsole=False,
+        enable_kwi=False,
         enable_kate=True,
         enable_godot=False,
         kate_theme_path=str(kate_out),
@@ -1029,6 +1035,97 @@ def test_default_targets_honors_kate_config(tmp_path: Path) -> None:
     assert [t.name for t in targets] == ["kate"]
     assert isinstance(targets[0], KateTarget)
     assert targets[0].theme_path == kate_out
+
+
+def test_kwi_target_renders_dark_and_light_schemes(tmp_path: Path) -> None:
+    scheme_file = tmp_path / "Kameleon.colorscheme"
+    target = KwiTarget(scheme_path=scheme_file)
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    res_dark = target.apply(get_preset("catppuccin-mocha"), renderer, state)
+    assert res_dark.applied is True
+    dark_text = scheme_file.read_text(encoding="utf-8")
+    assert "[General]\nDescription=Kameleon\n" in dark_text
+    assert "[Background]\nColor=30,30,46\n" in dark_text
+    assert "[Foreground]\nColor=205,214,244\n" in dark_text
+    assert "[Color0]\nColor=" in dark_text
+    assert "[Color7Intense]\nColor=" in dark_text
+
+    res_light = target.apply(get_preset("catppuccin-latte"), renderer, state)
+    assert res_light.applied is True
+    light_text = scheme_file.read_text(encoding="utf-8")
+    assert "[Background]\nColor=239,241,245\n" in light_text
+    assert "[Foreground]\nColor=76,79,105\n" in light_text
+
+
+def test_kwi_path_resolution(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    data = home / ".local" / "share"
+    cfg = home / ".config"
+    sys_flatpak = tmp_path / "var" / "lib" / "flatpak"
+
+    flatpak_expected = (
+        home / ".var" / "app" / "org.kde.kwi" / "data" / "kwi" / "color-schemes" / "user" / "Kameleon.colorscheme"
+    )
+    native_expected = data / "kwi" / "color-schemes" / "user" / "Kameleon.colorscheme"
+
+    # defaults to flatpak path when neither install exists
+    assert resolve_kwi_scheme_paths(
+        home=home,
+        xdg_data_home=data,
+        xdg_config_home=cfg,
+        system_flatpak_dir=sys_flatpak,
+        check_path_binary=False,
+    ) == [flatpak_expected]
+
+    # detects flatpak install
+    (home / ".var" / "app" / "org.kde.kwi").mkdir(parents=True)
+    assert resolve_kwi_scheme_paths(
+        home=home,
+        xdg_data_home=data,
+        xdg_config_home=cfg,
+        system_flatpak_dir=sys_flatpak,
+        check_path_binary=False,
+    ) == [flatpak_expected]
+
+    # detects both flatpak and native when kwiterminalrc or binary exists
+    cfg.mkdir(parents=True)
+    (cfg / "kwiterminalrc").write_text("[Appearance]\n", encoding="utf-8")
+    assert resolve_kwi_scheme_paths(
+        home=home,
+        xdg_data_home=data,
+        xdg_config_home=cfg,
+        system_flatpak_dir=sys_flatpak,
+        check_path_binary=False,
+    ) == [flatpak_expected, native_expected]
+
+    # explicit override returns only that path
+    custom = tmp_path / "custom.colorscheme"
+    assert resolve_kwi_scheme_paths(override=custom, home=home, xdg_data_home=data) == [custom]
+
+
+def test_default_targets_honors_kwi_config(tmp_path: Path) -> None:
+    kwi_out = tmp_path / "Kameleon.colorscheme"
+    cfg = Config(
+        enable_plasma=False,
+        enable_flatpak_kde=False,
+        enable_gtk4=False,
+        enable_pywalfox=False,
+        enable_emacs=False,
+        enable_vesktop=False,
+        enable_fluxer=False,
+        enable_ghostty=False,
+        enable_konsole=False,
+        enable_kwi=True,
+        enable_kate=False,
+        enable_godot=False,
+        kwi_scheme_path=str(kwi_out),
+    )
+    targets = default_targets(cfg)
+    assert [t.name for t in targets] == ["kwi"]
+    assert isinstance(targets[0], KwiTarget)
+    assert targets[0].scheme_paths == [kwi_out]
 
 
 def test_godot_target_writes_tet_and_patches_editor_settings(tmp_path: Path) -> None:
@@ -1216,6 +1313,7 @@ def test_default_targets_honors_godot_config(tmp_path: Path) -> None:
         enable_fluxer=False,
         enable_ghostty=False,
         enable_konsole=False,
+        enable_kwi=False,
         enable_kate=False,
         enable_godot=True,
         godot_config_dir=str(godot_out),

@@ -146,6 +146,22 @@ If `pywalfox` is not found in `PATH`, `kameleon` still writes `~/.cache/wal/colo
 
 ---
 
+## Kwi
+
+- **Config toggle**: `enable_kwi` (default: `true`)
+- **Path override**: `kwi_scheme_path`
+- **Output path**:
+  1. `~/.var/app/org.kde.kwi/data/kwi/color-schemes/user/Kameleon.colorscheme` (Flatpak install, default when neither install is detected)
+  2. `$XDG_DATA_HOME/kwi/color-schemes/user/Kameleon.colorscheme` (manually built native install, default `~/.local/share/kwi/color-schemes/user/Kameleon.colorscheme`)
+  - If both Flatpak and native installs are detected, `kameleon` writes to both paths.
+- **Live reload**: Automatic via Kwi's `KDirWatch` file watcher on the active `.colorscheme` file. Window chrome, tabs, and selection highlight colors are synced by the Plasma and Flatpak KDE targets.
+- **One-time manual setup**:
+  1. Run `kameleon` once (e.g. `kameleon preset catppuccin-mocha`) so `Kameleon.colorscheme` is created.
+  2. In Kwi, open **Settings -> Appearance -> Terminal** and select **Kameleon**.
+  3. Alternatively, set `ColorScheme=user:Kameleon.colorscheme` under `[Appearance]` in `kwiterminalrc`.
+
+---
+
 ## Kate / KSyntaxHighlighting
 
 - **Config toggle**: `enable_kate` (default: `true`)

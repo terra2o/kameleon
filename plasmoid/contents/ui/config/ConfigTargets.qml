@@ -24,6 +24,7 @@ KCM.SimpleKCM {
             enable_emacs: enableEmacs.checked,
             enable_ghostty: enableGhostty.checked,
             enable_konsole: enableKonsole.checked,
+            enable_kwi: enableKwi.checked,
             enable_kate: enableKate.checked,
             enable_godot: enableGodot.checked
         });
@@ -49,6 +50,7 @@ KCM.SimpleKCM {
             enableEmacs.checked = cfg.enable_emacs !== false;
             enableGhostty.checked = cfg.enable_ghostty !== false;
             enableKonsole.checked = cfg.enable_konsole !== false;
+            enableKwi.checked = cfg.enable_kwi !== false;
             enableKate.checked = cfg.enable_kate !== false;
             enableGodot.checked = cfg.enable_godot !== false;
             page._loading = false;
@@ -129,6 +131,12 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: enableKonsole
             text: i18n("Konsole")
+            onToggled: page._markDirty()
+        }
+
+        QQC2.CheckBox {
+            id: enableKwi
+            text: i18n("Kwi")
             onToggled: page._markDirty()
         }
 

@@ -7,6 +7,7 @@ from kameleon.targets.godot import GodotTarget
 from kameleon.targets.gtk4 import Gtk4Target
 from kameleon.targets.kate import KateTarget
 from kameleon.targets.konsole import KonsoleTarget
+from kameleon.targets.kwi import KwiTarget
 from kameleon.targets.plasma import PlasmaTarget
 from kameleon.targets.pywalfox import PywalfoxTarget
 from kameleon.targets.vesktop import VesktopTarget
@@ -23,6 +24,7 @@ __all__ = [
     "FluxerTarget",
     "GhosttyTarget",
     "KonsoleTarget",
+    "KwiTarget",
     "KateTarget",
     "GodotTarget",
 ]
