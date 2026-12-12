@@ -166,6 +166,7 @@ class Config(BaseModel):
     enable_fluxer: bool = True
     enable_ghostty: bool = True
     enable_konsole: bool = True
+    enable_kwi: bool = True
     enable_kate: bool = True
     enable_godot: bool = True
     enable_wallpaper_switcher: bool = True
@@ -176,6 +177,7 @@ class Config(BaseModel):
     fluxer_theme_path: str | None = None
     ghostty_theme_path: str | None = None
     konsole_scheme_path: str | None = None
+    kwi_scheme_path: str | None = None
     kate_theme_path: str | None = None
     godot_config_dir: str | None = None
     templates_dir: str | None = None
