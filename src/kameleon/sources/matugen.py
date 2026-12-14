@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from kameleon.contrast import boost_palette_contrast
 from kameleon.schema import (
     AnsiColors,
     MaterialColors,
@@ -205,6 +206,7 @@ def extract_from_wallpaper(
     mode: ThemeMode = "dark",
     scheme_type: str = "scheme-tonal-spot",
     source_color_index: int = 0,
+    contrast: float = 0.0,
 ) -> Palette:
     matugen_bin = shutil.which("matugen")
     if not matugen_bin:
@@ -228,11 +230,19 @@ def extract_from_wallpaper(
         "hex",
         "--dry-run",
     ]
+    used_matugen_contrast = contrast != 0.0
+    if used_matugen_contrast:
+        base_cmd.extend(["--contrast", f"{contrast:.2f}"])
+
     # matugen 4.x prompts on a tty when multiple source colors are found unless an index is passed
     cmd = [*base_cmd, "--source-color-index", str(source_color_index)]
     proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
     if proc.returncode != 0 and "--source-color-index" in (proc.stderr or ""):
         proc = subprocess.run(base_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+    if proc.returncode != 0 and used_matugen_contrast and "--contrast" in (proc.stderr or ""):
+        used_matugen_contrast = False
+        fallback_cmd = [arg for i, arg in enumerate(cmd) if arg != "--contrast" and (i == 0 or cmd[i - 1] != "--contrast")]
+        proc = subprocess.run(fallback_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         err = proc.stderr.strip() or proc.stdout.strip() or f"exit code {proc.returncode}"
         raise MatugenError(f"matugen failed: {err}")
@@ -242,4 +252,8 @@ def extract_from_wallpaper(
     except json.JSONDecodeError as exc:
         raise MatugenError(f"failed to parse matugen JSON output: {exc}") from exc
 
-    return parse_matugen_json(payload, mode=mode, wallpaper=str(resolved))
+    palette = parse_matugen_json(payload, mode=mode, wallpaper=str(resolved))
+    if contrast > 0.0:
+        # matugen --contrast adjusts material tokens; keep ansi and readability checks in sync
+        palette = boost_palette_contrast(palette, material=not used_matugen_contrast, ansi=True)
+    return palette

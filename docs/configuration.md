@@ -20,6 +20,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | --- | --- | --- | --- |
 | `matugen_scheme` | `string` | `"scheme-tonal-spot"` | Scheme type passed to `matugen --type` (e.g. `scheme-tonal-spot`, `scheme-vibrant`, `scheme-expressive`, `scheme-fidelity`). |
 | `matugen_source_color_index` | `int` (`0`–`4`) | `0` | Source color index passed to `matugen --source-color-index` when multiple seed colors are detected. |
+| `more_contrast` | `bool` | `false` | Slightly increase color contrast for built-in presets and matugen palettes so surfaces, borders, and text are easier to differentiate. |
 | `debounce_ms` | `int` (`50`–`5000`) | `300` | Debounce interval (in milliseconds) before the daemon reacts to `appletsrc` changes. |
 | `enable_plasma` | `bool` | `true` | Enable the KDE Plasma 6 target. |
 | `enable_flatpak_kde` | `bool` | `true` | Sync `kdeglobals` and broadcast reload signals for Flatpak KDE/Qt apps. |

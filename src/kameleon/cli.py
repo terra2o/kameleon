@@ -22,6 +22,7 @@ from kameleon.engine import (
     apply_mode,
     apply_preset,
     apply_wallpaper,
+    reapply_current_theme,
     set_auto_wallpaper,
     set_mode_wallpaper,
 )
@@ -202,6 +203,36 @@ def cmd_mode(
     else:
         typer.echo(f"Switched to {state.mode} mode")
     _print_results(results)
+
+
+@app.command("contrast")
+def cmd_contrast(
+    target: Literal["on", "off", "toggle"] = typer.Argument(
+        "toggle",
+        help="Enable, disable, or toggle slightly higher contrast (on, off, toggle).",
+    ),
+) -> None:
+    """Toggle slightly higher color contrast for presets and wallpaper palettes."""
+    cfg = load_config()
+    if target == "toggle":
+        cfg.more_contrast = not cfg.more_contrast
+    else:
+        cfg.more_contrast = target == "on"
+    save_config(cfg)
+
+    try:
+        palette, state, results = reapply_current_theme(cfg)
+    except (FileNotFoundError, MatugenError) as exc:
+        typer.secho(f"error: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+
+    _notify_daemon_reload()
+    label = "enabled" if cfg.more_contrast else "disabled"
+    if palette:
+        typer.echo(f"More contrast {label}. Re-applied '{palette.name}' (scheme={state.active_scheme_name})")
+        _print_results(results)
+    else:
+        typer.echo(f"More contrast {label}.")
 
 
 @app.command("status")
@@ -395,6 +426,12 @@ def config_set(
     active_wall_changed = getattr(old_cfg, active_key) != getattr(validated, active_key)
     if validated.enable_wallpaper_switcher and (switcher_turned_on or active_wall_changed):
         apply_mode_wallpaper(active_mode, validated)
+
+    if old_cfg.more_contrast != validated.more_contrast:
+        try:
+            reapply_current_theme(validated)
+        except (FileNotFoundError, MatugenError) as exc:
+            typer.secho(f"warning: could not re-apply theme: {exc}", fg=typer.colors.YELLOW, err=True)
 
     _notify_daemon_reload()
     typer.echo(validated.model_dump_json())
