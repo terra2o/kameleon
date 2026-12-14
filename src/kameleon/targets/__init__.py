@@ -1,3 +1,4 @@
+from kameleon.targets.aseprite import AsepriteTarget
 from kameleon.targets.base import Target, TargetResult
 from kameleon.targets.emacs import EmacsTarget
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget
@@ -27,4 +28,5 @@ __all__ = [
     "KwiTarget",
     "KateTarget",
     "GodotTarget",
+    "AsepriteTarget",
 ]

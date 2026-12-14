@@ -2,6 +2,7 @@ import configparser
 import json
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
@@ -91,6 +92,8 @@ def test_all_24_builtin_presets_pairing_contrast_and_templates() -> None:
         "konsole.colorscheme.j2",
         "kate.theme.j2",
         "godot.tet.j2",
+        "aseprite.package.json.j2",
+        "aseprite.theme.xml.j2",
     ]
 
     for name, meta in builtin_meta.items():
@@ -126,6 +129,9 @@ def test_all_24_builtin_presets_pairing_contrast_and_templates() -> None:
             assert rendered.strip(), f"{name} rendered empty output for {tpl}"
             if tpl.endswith(".json.j2") or tpl == "kate.theme.j2":
                 json.loads(rendered)
+            elif tpl.endswith(".xml.j2"):
+                root = ET.fromstring(rendered)
+                assert root.tag == "theme"
             elif tpl == "godot.tet.j2":
                 parser = configparser.ConfigParser(interpolation=None)
                 parser.optionxform = str  # type: ignore[assignment]

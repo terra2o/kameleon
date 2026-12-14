@@ -189,3 +189,19 @@ If `pywalfox` is not found in `PATH`, `kameleon` still writes `~/.cache/wal/colo
   - Existing `<godot_config_dir>/editor_settings-4*.tres` files (patched in-place for `interface/theme/color_preset` on Godot 4.6+ or `interface/theme/preset` on Godot 4.0-4.5, `interface/theme/base_color`, `interface/theme/accent_color`, `interface/theme/contrast`, `interface/theme/icon_saturation`, `text_editor/theme/color_theme = "Kameleon"`, and `text_editor/theme/highlighting/*`)
 - **Live reload**: Takes effect on the next Godot launch. If you switch themes while Godot is running, Godot overwrites `editor_settings-4*.tres` on exit; `kameleon-daemon` watches `editor_settings-4*.tres` and automatically re-applies the active Kameleon theme (preserving all other Godot settings) so reopening Godot immediately picks up the new theme.
 - **One-time manual setup**: None (if `editor_settings-4*.tres` already exists, both the UI theme and the **Kameleon** script editor theme are selected automatically). If you haven't launched Godot yet, open it once so it creates `editor_settings-4*.tres`, close it, and re-run `kameleon`.
+
+---
+
+## Aseprite
+
+- **Config toggle**: `enable_aseprite` (default: `true`)
+- **Path overrides**: `aseprite_theme_dir`, `aseprite_base_theme_dir`
+- **Output directory**: `$XDG_CONFIG_HOME/aseprite/extensions/kameleon` (default: `~/.config/aseprite/extensions/kameleon`)
+- **Output files**:
+  - `package.json`: Aseprite extension manifest registering the `kameleon` theme
+  - `theme.xml`: Aseprite UI colors and styles mapped from the active palette
+  - `sheet.png` and `sheet.aseprite-data`: recolored in pure Python from your local Aseprite `data/extensions/aseprite-theme/` directory (auto-detected from common Steam and system paths, or configured via `aseprite_base_theme_dir`)
+- **Live reload**: Takes effect when Aseprite starts (or when re-selecting the theme in Preferences).
+- **One-time manual setup**:
+  1. Run `kameleon` once (e.g. `kameleon preset catppuccin-mocha`) so the extension directory is created.
+  2. In Aseprite, open **Edit -> Preferences -> Theme**, select **kameleon**, and click **Select**.

@@ -31,6 +31,7 @@ KCM.SimpleKCM {
             kwi_scheme_path: _emptyToNull(kwiPath.text),
             kate_theme_path: _emptyToNull(katePath.text),
             godot_config_dir: _emptyToNull(godotPath.text),
+            aseprite_theme_dir: _emptyToNull(asepritePath.text),
             templates_dir: _emptyToNull(templatesDir.text)
         });
     }
@@ -54,6 +55,7 @@ KCM.SimpleKCM {
             kwiPath.text = cfg.kwi_scheme_path || "";
             katePath.text = cfg.kate_theme_path || "";
             godotPath.text = cfg.godot_config_dir || "";
+            asepritePath.text = cfg.aseprite_theme_dir || "";
             templatesDir.text = cfg.templates_dir || "";
             if (cfg._meta) {
                 page._presetsDir = cfg._meta.presets_dir || "";
@@ -153,6 +155,14 @@ KCM.SimpleKCM {
         QQC2.TextField {
             id: godotPath
             Kirigami.FormData.label: i18n("Godot config dir:")
+            Layout.fillWidth: true
+            placeholderText: i18n("Default")
+            onTextEdited: page._markDirty()
+        }
+
+        QQC2.TextField {
+            id: asepritePath
+            Kirigami.FormData.label: i18n("Aseprite theme dir:")
             Layout.fillWidth: true
             placeholderText: i18n("Default")
             onTextEdited: page._markDirty()

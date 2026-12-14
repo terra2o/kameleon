@@ -97,6 +97,7 @@ kameleon plasmoid install            # install or upgrade the KDE Plasma 6 widge
 | **Kwi**          | `~/.var/app/org.kde.kwi/data/kwi/color-schemes/user/Kameleon.colorscheme` (or native XDG path) | Automatic (`KDirWatch`)                          | Select **Kameleon** in Kwi Appearance settings            |
 | **Kate**         | `~/.local/share/org.kde.syntax-highlighting/themes/kameleon.theme` (or Flatpak path)            | New windows / re-select theme                    | Select **Kameleon** in Kate Color Theme settings          |
 | **Godot Editor** | `~/.config/godot/text_editor_themes/Kameleon.tet` + `editor_settings-4*.tres` (or Flatpak path) | Next Godot launch (daemon auto-re-syncs on exit) | None (patched automatically in `editor_settings-4*.tres`) |
+| **Aseprite**     | `~/.config/aseprite/extensions/kameleon/` (`package.json`, `theme.xml`, `sheet.png`)            | Next Aseprite launch (or re-select theme)        | Select **kameleon** in **Edit -> Preferences -> Theme**   |
 
 See [docs/targets.md](docs/targets.md) for full per-target setup instructions.
 
