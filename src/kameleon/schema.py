@@ -60,6 +60,17 @@ def hex_to_rgba_str(value: str, alpha: float = 1.0) -> str:
     return f"rgba({r}, {g}, {b}, {alpha:.2f})"
 
 
+def blend_hex(hex_a: str, hex_b: str, weight_b: float) -> str:
+    """Linearly interpolate two hex colors with weight_b in [0.0, 1.0]."""
+    w = max(0.0, min(1.0, weight_b))
+    ra, ga, ba = hex_to_rgb(hex_a)
+    rb, gb, bb = hex_to_rgb(hex_b)
+    r = round(ra * (1.0 - w) + rb * w)
+    g = round(ga * (1.0 - w) + gb * w)
+    b = round(ba * (1.0 - w) + bb * w)
+    return f"#{max(0, min(255, r)):02x}{max(0, min(255, g)):02x}{max(0, min(255, b)):02x}"
+
+
 class MaterialColors(BaseModel):
     background: HexColor
     on_background: HexColor

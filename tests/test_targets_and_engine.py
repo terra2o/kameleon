@@ -129,13 +129,18 @@ def test_pywalfox_syncs_mode_and_uses_high_contrast_light_and_dark_slots(tmp_pat
         assert res_light.applied is True
         assert calls == [["/usr/bin/pywalfox", "light"], ["/usr/bin/pywalfox", "update"]]
         latte_wal = json.loads(colors_path.read_text(encoding="utf-8"))
-        # pywalfox light mode uses color0 for dark text and color7/15 for light surfaces
-        assert latte_wal["special"]["background"] == "#eff1f5"
+        # pywalfox light mode uses color0 for dark text and distinct tinted light surfaces
+        assert latte_wal["special"]["background"] == "#c6b5ea"
         assert latte_wal["special"]["foreground"] == "#181818"
         assert latte_wal["colors"]["color0"] == "#181818"
-        assert latte_wal["colors"]["color7"] == "#eff1f5"
+        assert latte_wal["colors"]["color7"] == "#b8a3e0"
         assert latte_wal["colors"]["color8"] == "#4a4a4a"
-        assert latte_wal["colors"]["color15"] == "#eff1f5"
+        assert latte_wal["colors"]["color15"] == "#d5c9ef"
+        assert len({
+            latte_wal["special"]["background"],
+            latte_wal["colors"]["color7"],
+            latte_wal["colors"]["color15"],
+        }) == 3
 
         calls.clear()
         res_dark = target.apply(get_preset("catppuccin-mocha"), renderer, state)
@@ -146,6 +151,28 @@ def test_pywalfox_syncs_mode_and_uses_high_contrast_light_and_dark_slots(tmp_pat
         assert mocha_wal["colors"]["color7"] == "#f5f5f5"
         assert mocha_wal["colors"]["color8"] == "#b8b8b8"
         assert mocha_wal["colors"]["color15"] == "#ffffff"
+
+
+def test_pywalfox_light_presets_have_distinct_tinted_bodies_and_readable_text() -> None:
+    from kameleon.contrast import contrast_ratio
+    from kameleon.sources.presets import list_presets
+
+    renderer = TemplateRenderer()
+    light_presets = [p for p in list_presets() if p.mode == "light"]
+    assert len(light_presets) == 12
+
+    for meta in light_presets:
+        wal = json.loads(renderer.render("pywal.json.j2", get_preset(meta.name)))
+        bg = wal["special"]["background"]
+        c7 = wal["colors"]["color7"]
+        c15 = wal["colors"]["color15"]
+        fg = wal["special"]["foreground"]
+        c0 = wal["colors"]["color0"]
+
+        assert len({bg, c7, c15}) == 3, f"{meta.name} collapsed light body slots: {bg}, {c7}, {c15}"
+        for surface in (bg, c7, c15):
+            assert contrast_ratio(surface, fg) >= 4.5
+            assert contrast_ratio(surface, c0) >= 4.5
 
 
 def test_engine_preset_and_mode_toggle_persists_state(tmp_path: Path) -> None:
