@@ -274,3 +274,60 @@ def test_contrast_command_and_config_set_reapply_theme(tmp_path: Path, monkeypat
     assert json.loads(res_set.output)["more_contrast"] is True
     assert reapplied == [True, False, True]
     assert reloads["count"] == 3
+
+
+def test_color_command_and_config_set_multipliers(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    save_state(KameleonState(source="preset", preset="catppuccin-mocha", mode="dark"))
+
+    reapplied: list[tuple[float, float]] = []
+    reloads = {"count": 0}
+    monkeypatch.setattr("kameleon.cli._notify_daemon_reload", lambda: reloads.__setitem__("count", reloads["count"] + 1))
+
+    def fake_reapply(cfg: Config):
+        reapplied.append((cfg.dark_color_multiplier, cfg.light_color_multiplier))
+        from kameleon.sources.presets import get_preset
+        return get_preset("catppuccin-mocha"), KameleonState(source="preset", preset="catppuccin-mocha", mode="dark"), []
+
+    monkeypatch.setattr("kameleon.cli.reapply_current_theme", fake_reapply)
+
+    res_show = runner.invoke(app, ["color"])
+    assert res_show.exit_code == 0, res_show.output
+    assert "dark:  1.00" in res_show.output
+    assert "light: 1.00" in res_show.output
+
+    # setting light mode while dark is active saves config without re-applying dark theme
+    res_light = runner.invoke(app, ["color", "1.2", "--mode", "light"])
+    assert res_light.exit_code == 0, res_light.output
+    assert load_config().light_color_multiplier == 1.2
+    assert load_config().dark_color_multiplier == 1.0
+    assert reapplied == []
+
+    # setting active mode (dark) re-applies immediately
+    res_dark = runner.invoke(app, ["color", "0.8"])
+    assert res_dark.exit_code == 0, res_dark.output
+    assert load_config().dark_color_multiplier == 0.8
+    assert reapplied == [(0.8, 1.2)]
+
+    # config set on active mode also triggers re-apply
+    res_set = runner.invoke(app, ["config", "set", "--json", '{"dark_color_multiplier": 1.1}'])
+    assert res_set.exit_code == 0, res_set.output
+    assert json.loads(res_set.output)["dark_color_multiplier"] == 1.1
+    assert reapplied == [(0.8, 1.2), (1.1, 1.2)]
+
+    # out-of-range values are rejected
+    bad_color = runner.invoke(app, ["color", "2.5"])
+    assert bad_color.exit_code != 0
+    bad_cfg = runner.invoke(app, ["config", "set", "--json", '{"light_color_multiplier": -0.1}'])
+    assert bad_cfg.exit_code != 0
+
+    # status --json exposes both multipliers
+    monkeypatch.setattr("kameleon.cli.is_daemon_running", lambda: False)
+    monkeypatch.setattr("kameleon.cli.is_systemd_unit_installed", lambda: False)
+    monkeypatch.setattr("kameleon.cli.parse_plasma_wallpaper", lambda: None)
+    status_res = runner.invoke(app, ["status", "--json"])
+    assert status_res.exit_code == 0, status_res.output
+    status_data = json.loads(status_res.output)
+    assert status_data["dark_color_multiplier"] == 1.1
+    assert status_data["light_color_multiplier"] == 1.2
+    assert reloads["count"] == 3

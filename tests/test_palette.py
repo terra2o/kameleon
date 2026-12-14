@@ -349,6 +349,38 @@ def test_extract_from_wallpaper_with_contrast_and_fallback(tmp_path: Path) -> No
         # readability guard still guarantees on_surface_variant meets >= 4.5
         assert _contrast_ratio(palette.material.on_surface_variant, palette.material.surface_container_high) >= 4.5
 
+
+def _hls_saturation(hex_color: str) -> float:
+    import colorsys
+
+    r, g, b = hex_to_rgb(hex_color)
+    return colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)[2]
+
+
+def test_apply_color_multiplier_scales_accents_and_protects_text() -> None:
+    from kameleon.contrast import apply_color_multiplier
+
+    mocha = get_preset("catppuccin-mocha")
+    assert apply_color_multiplier(mocha, 1.0) == mocha
+
+    muted = apply_color_multiplier(mocha, 0.8)
+    vivid = apply_color_multiplier(mocha, 1.5)
+
+    assert _hls_saturation(muted.material.primary) < _hls_saturation(mocha.material.primary)
+    assert _hls_saturation(vivid.material.primary) > _hls_saturation(mocha.material.primary)
+
+    # text saturation change is dampened relative to accent colors
+    base_text_sat = _hls_saturation(mocha.material.on_surface)
+    vivid_text_sat = _hls_saturation(vivid.material.on_surface)
+    assert abs(vivid_text_sat - base_text_sat) <= 0.15
+
+    # readability guarantees hold across both multipliers
+    for pal in (muted, vivid):
+        assert _contrast_ratio(pal.material.on_background, pal.material.background) >= 7.0
+        assert _contrast_ratio(pal.material.on_surface, pal.material.surface) >= 6.0
+        assert _contrast_ratio(pal.material.on_surface_variant, pal.material.surface_container) >= 4.5
+        assert _contrast_ratio(pal.ansi.color15, pal.material.background) >= 5.5
+
     calls.clear()
 
     def fake_run_no_contrast_flag(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
@@ -368,3 +400,35 @@ def test_extract_from_wallpaper_with_contrast_and_fallback(tmp_path: Path) -> No
         # fallback applies python contrast boost
         assert palette.material.background != "#151218"
         assert _contrast_ratio(palette.material.on_surface_variant, palette.material.surface_container_high) >= 4.5
+
+
+def _hls_saturation(hex_color: str) -> float:
+    import colorsys
+
+    r, g, b = hex_to_rgb(hex_color)
+    return colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)[2]
+
+
+def test_apply_color_multiplier_scales_accents_and_protects_text() -> None:
+    from kameleon.contrast import apply_color_multiplier
+
+    mocha = get_preset("catppuccin-mocha")
+    assert apply_color_multiplier(mocha, 1.0) == mocha
+
+    muted = apply_color_multiplier(mocha, 0.8)
+    vivid = apply_color_multiplier(mocha, 1.5)
+
+    assert _hls_saturation(muted.material.primary) < _hls_saturation(mocha.material.primary)
+    assert _hls_saturation(vivid.material.primary) > _hls_saturation(mocha.material.primary)
+
+    # text saturation change is dampened relative to accent colors
+    base_text_sat = _hls_saturation(mocha.material.on_surface)
+    vivid_text_sat = _hls_saturation(vivid.material.on_surface)
+    assert abs(vivid_text_sat - base_text_sat) <= 0.15
+
+    # readability guarantees hold across both multipliers
+    for pal in (muted, vivid):
+        assert _contrast_ratio(pal.material.on_background, pal.material.background) >= 7.0
+        assert _contrast_ratio(pal.material.on_surface, pal.material.surface) >= 6.0
+        assert _contrast_ratio(pal.material.on_surface_variant, pal.material.surface_container) >= 4.5
+        assert _contrast_ratio(pal.ansi.color15, pal.material.background) >= 5.5

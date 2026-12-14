@@ -248,3 +248,66 @@ def boost_palette_contrast(
             "ansi": new_ansi,
         }
     )
+
+
+def scale_saturation(hex_color: str, multiplier: float) -> str:
+    if multiplier == 1.0:
+        return hex_color
+    r, g, b = hex_to_rgb(hex_color)
+    h, l, s = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
+    new_s = max(0.0, min(1.0, s * multiplier))
+    nr, ng, nb = colorsys.hls_to_rgb(h, l, new_s)
+    return _rgb_to_hex(round(nr * 255), round(ng * 255), round(nb * 255))
+
+
+def _text_multiplier(multiplier: float) -> float:
+    # dampen saturation changes on text so high multipliers stay legible
+    if multiplier > 1.0:
+        return 1.0 + (multiplier - 1.0) * 0.25
+    return 1.0 - (1.0 - multiplier) * 0.5
+
+
+def apply_color_multiplier(palette: Palette, multiplier: float) -> Palette:
+    """Scale palette color saturation while keeping text roles subtle and readable."""
+    if multiplier == 1.0:
+        return palette
+
+    text_mult = _text_multiplier(multiplier)
+    text_roles = {
+        "on_background",
+        "on_surface",
+        "on_surface_variant",
+        "on_primary",
+        "on_secondary",
+        "on_tertiary",
+        "on_error",
+        "on_primary_container",
+        "on_secondary_container",
+        "on_tertiary_container",
+        "on_error_container",
+        "inverse_on_surface",
+    }
+
+    mat_updates: dict[str, str] = {}
+    for field_name in type(palette.material).model_fields:
+        if field_name in ("shadow", "scrim"):
+            continue
+        role_mult = text_mult if field_name in text_roles else multiplier
+        mat_updates[field_name] = scale_saturation(getattr(palette.material, field_name), role_mult)
+
+    new_material = ensure_material_readability(palette.material.model_copy(update=mat_updates))
+
+    ansi_updates: dict[str, str] = {}
+    for idx in range(16):
+        key = f"color{idx}"
+        role_mult = text_mult if idx in (7, 15) else multiplier
+        ansi_updates[key] = scale_saturation(getattr(palette.ansi, key), role_mult)
+    ansi_updates["color7"] = ensure_min_contrast(ansi_updates["color7"], new_material.background, 4.5)
+    ansi_updates["color15"] = ensure_min_contrast(ansi_updates["color15"], new_material.background, 5.5)
+
+    return palette.model_copy(
+        update={
+            "material": new_material,
+            "ansi": palette.ansi.model_copy(update=ansi_updates),
+        }
+    )

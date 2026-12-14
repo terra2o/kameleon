@@ -271,6 +271,82 @@ PlasmaExtras.Representation {
                     onClicked: wallpaperDialog.open()
                 }
             }
+
+            // color saturation multiplier for the active mode
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                PlasmaComponents3.Label {
+                    text: i18n("Color:")
+                    font: Kirigami.Theme.smallFont
+                }
+
+                PlasmaComponents3.Slider {
+                    id: colorSlider
+                    Layout.fillWidth: true
+                    from: 0.0
+                    to: 2.0
+                    stepSize: 0.05
+                    enabled: !fullRoot.backend.busy
+
+                    property bool _pendingCommit: false
+
+                    Binding on value {
+                        value: fullRoot.backend.mode === "light"
+                            ? fullRoot.backend.lightColorMultiplier
+                            : fullRoot.backend.darkColorMultiplier
+                        when: !colorSlider.pressed && !colorSlider._pendingCommit
+                    }
+
+                    Timer {
+                        id: colorCommitTimer
+                        interval: 180
+                        repeat: false
+                        onTriggered: {
+                            colorSlider._pendingCommit = false;
+                            fullRoot.backend.setColorMultiplier(colorSlider.value, fullRoot.backend.mode);
+                        }
+                    }
+
+                    onMoved: {
+                        _pendingCommit = true;
+                        if (!pressed) {
+                            colorCommitTimer.restart();
+                        }
+                    }
+
+                    onPressedChanged: {
+                        if (!pressed && _pendingCommit) {
+                            colorCommitTimer.stop();
+                            _pendingCommit = false;
+                            fullRoot.backend.setColorMultiplier(value, fullRoot.backend.mode);
+                        }
+                    }
+                }
+
+                PlasmaComponents3.Label {
+                    Layout.minimumWidth: Kirigami.Units.gridUnit * 2.2
+                    horizontalAlignment: Text.AlignRight
+                    font: Kirigami.Theme.smallFont
+                    opacity: 0.8
+                    text: colorSlider.value.toFixed(2) + "x"
+                }
+
+                PlasmaComponents3.ToolButton {
+                    icon.name: "edit-undo-symbolic"
+                    visible: Math.abs(colorSlider.value - 1.0) > 0.005
+                    enabled: !fullRoot.backend.busy
+                    onClicked: {
+                        colorCommitTimer.stop();
+                        colorSlider._pendingCommit = false;
+                        fullRoot.backend.setColorMultiplier(1.0, fullRoot.backend.mode);
+                    }
+                    PlasmaComponents3.ToolTip.text: i18n("Reset to 1.00x")
+                    PlasmaComponents3.ToolTip.visible: hovered
+                    PlasmaComponents3.ToolTip.delay: Kirigami.Units.toolTipDelay
+                }
+            }
         }
 
         Kirigami.Separator {

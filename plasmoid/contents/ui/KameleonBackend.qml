@@ -20,6 +20,8 @@ Item {
     property string activeSlot: "A"
     property string activeScheme: "Kameleon_A"
     property bool autoWallpaper: false
+    property real darkColorMultiplier: 1.0
+    property real lightColorMultiplier: 1.0
     property bool daemonRunning: false
     property bool serviceInstalled: false
     property string configDir: ""
@@ -90,6 +92,20 @@ Item {
 
     function setAutoWallpaper(enabled) {
         _run("auto " + (enabled ? "on" : "off"), "action", true);
+    }
+
+    function setColorMultiplier(value, targetMode) {
+        const rounded = Math.round(Number(value) * 100) / 100;
+        const resolvedMode = targetMode || mode || "dark";
+        const payload = {};
+        if (resolvedMode === "light") {
+            lightColorMultiplier = rounded;
+            payload["light_color_multiplier"] = rounded;
+        } else {
+            darkColorMultiplier = rounded;
+            payload["dark_color_multiplier"] = rounded;
+        }
+        saveConfig(payload);
     }
 
     function toggleAutoWallpaper() {
@@ -219,6 +235,12 @@ Item {
                     backend.activeSlot = parsed.active_slot || "A";
                     backend.activeScheme = parsed.active_scheme || "Kameleon_A";
                     backend.autoWallpaper = Boolean(parsed.auto_wallpaper);
+                    if (parsed.dark_color_multiplier !== undefined) {
+                        backend.darkColorMultiplier = Number(parsed.dark_color_multiplier);
+                    }
+                    if (parsed.light_color_multiplier !== undefined) {
+                        backend.lightColorMultiplier = Number(parsed.light_color_multiplier);
+                    }
                     backend.daemonRunning = Boolean(parsed.daemon_running);
                     backend.serviceInstalled = Boolean(parsed.service_installed);
                     backend.configDir = parsed.config_dir || "";
