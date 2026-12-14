@@ -36,6 +36,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `enable_kwi` | `bool` | `true` | Enable the Kwi terminal target. |
 | `enable_kate` | `bool` | `true` | Enable the Kate / KSyntaxHighlighting target. |
 | `enable_godot` | `bool` | `true` | Enable the Godot Editor target (`.tet` theme and `editor_settings-4*.tres` UI colors). |
+| `enable_aseprite` | `bool` | `true` | Enable the Aseprite theme extension target (`package.json`, `theme.xml`, and recolored `sheet.png`). |
 | `enable_wallpaper_switcher` | `bool` | `true` | Automatically switch the KDE Plasma desktop wallpaper when toggling between light and dark mode. |
 | `dark_wallpaper` | `string \| null` | `null` | Wallpaper image path applied when switching to dark mode. |
 | `light_wallpaper` | `string \| null` | `null` | Wallpaper image path applied when switching to light mode. |
@@ -47,6 +48,8 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `kwi_scheme_path` | `string \| null` | `null` | Custom output path for Kwi's `.colorscheme` file. |
 | `kate_theme_path` | `string \| null` | `null` | Custom output path for Kate's `.theme` file. |
 | `godot_config_dir` | `string \| null` | `null` | Custom Godot config directory (defaults to `~/.config/godot` or Flatpak path). |
+| `aseprite_theme_dir` | `string \| null` | `null` | Custom output directory for Aseprite's `kameleon` theme extension. |
+| `aseprite_base_theme_dir` | `string \| null` | `null` | Custom path to Aseprite's `data/extensions/aseprite-theme` directory for `sheet.png` recoloring. |
 | `templates_dir` | `string \| null` | `null` | Custom directory for Jinja2 template overrides (defaults to `~/.config/kameleon/templates`). |
 
 ### Example `config.json`
@@ -68,11 +71,14 @@ All fields are optional; missing fields fall back to their defaults. If `config.
   "enable_kwi": true,
   "enable_kate": true,
   "enable_godot": true,
+  "enable_aseprite": true,
   "ghostty_theme_path": null,
   "konsole_scheme_path": null,
   "kwi_scheme_path": null,
   "kate_theme_path": null,
-  "godot_config_dir": null
+  "godot_config_dir": null,
+  "aseprite_theme_dir": null,
+  "aseprite_base_theme_dir": null
 }
 ```
 
@@ -190,6 +196,8 @@ To customize the generated theme for any target, place a file with the same file
 | Kwi | `kwi.colorscheme.j2` |
 | Kate | `kate.theme.j2` |
 | Godot Editor | `godot.tet.j2` |
+| Aseprite (manifest) | `aseprite.package.json.j2` |
+| Aseprite (theme) | `aseprite.theme.xml.j2` |
 
 ### Template Context & Filters
 

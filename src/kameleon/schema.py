@@ -183,6 +183,7 @@ class Config(BaseModel):
     enable_kwi: bool = True
     enable_kate: bool = True
     enable_godot: bool = True
+    enable_aseprite: bool = True
     enable_wallpaper_switcher: bool = True
     dark_wallpaper: str | None = None
     light_wallpaper: str | None = None
@@ -194,6 +195,8 @@ class Config(BaseModel):
     kwi_scheme_path: str | None = None
     kate_theme_path: str | None = None
     godot_config_dir: str | None = None
+    aseprite_theme_dir: str | None = None
+    aseprite_base_theme_dir: str | None = None
     templates_dir: str | None = None
 
 

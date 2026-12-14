@@ -1,5 +1,8 @@
 import json
+import struct
 import subprocess
+import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +19,11 @@ from kameleon.wallpaper import apply_mode_wallpaper, apply_plasma_wallpaper
 from kameleon.renderer import TemplateRenderer
 from kameleon.schema import Config, KameleonState, load_state, save_state
 from kameleon.sources.presets import get_preset
+from kameleon.targets.aseprite import (
+    AsepriteTarget,
+    find_aseprite_base_theme_dir,
+    resolve_aseprite_theme_dir,
+)
 from kameleon.targets.emacs import EmacsTarget, resolve_emacs_theme_path
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget, has_flatpak_kde_override
 from kameleon.targets.fluxer import FluxerTarget, resolve_fluxer_theme_path
@@ -389,6 +397,7 @@ def test_default_targets_honors_emacs_and_vesktop_config(tmp_path: Path) -> None
         enable_kwi=False,
         enable_kate=False,
         enable_godot=False,
+        enable_aseprite=False,
         emacs_theme_path=str(emacs_out),
         vesktop_theme_path=str(vesktop_out),
     )
@@ -476,6 +485,7 @@ def test_default_targets_honors_fluxer_config(tmp_path: Path) -> None:
         enable_kwi=False,
         enable_kate=False,
         enable_godot=False,
+        enable_aseprite=False,
         fluxer_theme_path=str(fluxer_out),
     )
     targets = default_targets(cfg)
@@ -615,6 +625,7 @@ def test_default_targets_honors_ghostty_and_konsole_config(tmp_path: Path) -> No
         enable_kwi=False,
         enable_kate=False,
         enable_godot=False,
+        enable_aseprite=False,
         ghostty_theme_path=str(ghostty_out),
         konsole_scheme_path=str(konsole_out),
     )
@@ -971,6 +982,7 @@ def test_default_targets_honors_flatpak_kde_config() -> None:
         enable_kwi=False,
         enable_kate=False,
         enable_godot=False,
+        enable_aseprite=False,
     )
     targets = default_targets(cfg_enabled)
     assert [t.name for t in targets] == ["plasma", "flatpak-kde"]
@@ -1056,6 +1068,7 @@ def test_default_targets_honors_kate_config(tmp_path: Path) -> None:
         enable_kwi=False,
         enable_kate=True,
         enable_godot=False,
+        enable_aseprite=False,
         kate_theme_path=str(kate_out),
     )
     targets = default_targets(cfg)
@@ -1147,6 +1160,7 @@ def test_default_targets_honors_kwi_config(tmp_path: Path) -> None:
         enable_kwi=True,
         enable_kate=False,
         enable_godot=False,
+        enable_aseprite=False,
         kwi_scheme_path=str(kwi_out),
     )
     targets = default_targets(cfg)
@@ -1343,6 +1357,7 @@ def test_default_targets_honors_godot_config(tmp_path: Path) -> None:
         enable_kwi=False,
         enable_kate=False,
         enable_godot=True,
+        enable_aseprite=False,
         godot_config_dir=str(godot_out),
     )
     targets = default_targets(cfg)
@@ -1350,6 +1365,159 @@ def test_default_targets_honors_godot_config(tmp_path: Path) -> None:
     assert isinstance(targets[0], GodotTarget)
     assert targets[0].config_dir == godot_out
     assert targets[0].theme_path == godot_out / "text_editor_themes" / "Kameleon.tet"
+
+
+def _make_indexed_png(rgb_entries: list[tuple[int, int, int]]) -> bytes:
+    def chunk(ctype: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(ctype + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", 2, 1, 8, 3, 0, 0, 0)
+    plte = b"".join(bytes(rgb) for rgb in rgb_entries)
+    idat = zlib.compress(b"\x00\x00\x01")
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"PLTE", plte) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+
+def _make_rgba_png(pixels: list[tuple[int, int, int, int]]) -> bytes:
+    def chunk(ctype: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(ctype + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", len(pixels), 1, 8, 6, 0, 0, 0)
+    raw = b"\x00" + b"".join(bytes(px) for px in pixels)
+    idat = zlib.compress(raw)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+
+def test_aseprite_target_writes_theme_and_recolors_sheet(tmp_path: Path) -> None:
+    base_dir = tmp_path / "aseprite-theme"
+    base_dir.mkdir()
+    # default aseprite surface (#d2c9a5) and accent (#6a89a7)
+    (base_dir / "sheet.png").write_bytes(_make_indexed_png([(210, 201, 165), (106, 137, 167)]))
+    (base_dir / "sheet.aseprite-data").write_text("<aseprite><slices /></aseprite>", encoding="utf-8")
+
+    out_dir = tmp_path / "extensions" / "kameleon"
+    target = AsepriteTarget(theme_dir=out_dir, base_theme_dir=base_dir)
+    renderer = TemplateRenderer()
+    mocha = get_preset("catppuccin-mocha")
+    res = target.apply(mocha, renderer, KameleonState())
+
+    assert res.applied is True
+    assert res.warnings == []
+    assert (out_dir / "package.json").is_file()
+    assert (out_dir / "theme.xml").is_file()
+    assert (out_dir / "sheet.png").is_file()
+    assert (out_dir / "sheet.aseprite-data").read_text(encoding="utf-8") == "<aseprite><slices /></aseprite>"
+
+    pkg = json.loads((out_dir / "package.json").read_text(encoding="utf-8"))
+    assert pkg["contributes"]["themes"][0]["id"] == "kameleon"
+
+    root = ET.fromstring((out_dir / "theme.xml").read_text(encoding="utf-8"))
+    colors = {el.attrib["id"]: el.attrib["value"] for el in root.findall("./colors/color")}
+    assert colors["face"] == mocha.material.surface_container
+    assert colors["text"] == mocha.material.on_surface
+    assert colors["selected"] == mocha.material.primary_container
+
+    # verify indexed PLTE was recolored to mocha surface and primary
+    sheet_bytes = (out_dir / "sheet.png").read_bytes()
+    plte_idx = sheet_bytes.index(b"PLTE")
+    plte_data = sheet_bytes[plte_idx + 4 : plte_idx + 10]
+    assert plte_data[:3] != bytes((210, 201, 165))
+    assert plte_data[3:6] != bytes((106, 137, 167))
+
+    # also verify RGBA PNG recoloring works cleanly
+    rgba_base = tmp_path / "aseprite-rgba"
+    rgba_base.mkdir()
+    (rgba_base / "sheet.png").write_bytes(_make_rgba_png([(210, 201, 165, 255), (106, 137, 167, 128)]))
+    rgba_base_xml = (
+        '<theme name="Default" screenscaling="2" uiscaling="1">\n'
+        '  <colors><color id="face" value="#d3cbbe"/></colors>\n'
+        '  <parts><part id="cursor_normal" x="80" y="0" w="16" h="16"/></parts>\n'
+        '</theme>\n'
+    )
+    (rgba_base / "theme.xml").write_text(rgba_base_xml, encoding="utf-8")
+    rgba_target = AsepriteTarget(theme_dir=tmp_path / "out-rgba", base_theme_dir=rgba_base)
+    latte = get_preset("catppuccin-latte")
+    rgba_res = rgba_target.apply(latte, renderer, KameleonState())
+    assert rgba_res.applied is True
+    assert rgba_res.warnings == []
+    patched_root = ET.fromstring((tmp_path / "out-rgba" / "theme.xml").read_text(encoding="utf-8"))
+    assert patched_root.attrib["name"] == "kameleon"
+    assert patched_root.find("./parts/part") is not None
+    patched_colors = {el.attrib["id"]: el.attrib["value"] for el in patched_root.findall("./colors/color")}
+    assert patched_colors["face"] == latte.material.surface_container
+
+
+def test_aseprite_target_without_base_sheet_warns_gracefully(tmp_path: Path) -> None:
+    out_dir = tmp_path / "extensions" / "kameleon"
+    target = AsepriteTarget(theme_dir=out_dir, base_theme_dir=tmp_path / "missing-base")
+    res = target.apply(get_preset("catppuccin-mocha"), TemplateRenderer(), KameleonState())
+
+    assert res.applied is True
+    assert res.warnings
+    assert (out_dir / "package.json").is_file()
+    assert (out_dir / "theme.xml").is_file()
+    assert not (out_dir / "sheet.png").exists()
+
+
+def test_aseprite_path_resolution(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    cfg = tmp_path / "xdg-config"
+    assert (
+        resolve_aseprite_theme_dir(home=home, xdg_config_home=cfg)
+        == cfg / "aseprite" / "extensions" / "kameleon"
+    )
+    custom = tmp_path / "custom-aseprite"
+    assert resolve_aseprite_theme_dir(override=custom, home=home, xdg_config_home=cfg) == custom
+
+    steam_base = (
+        home
+        / ".local"
+        / "share"
+        / "Steam"
+        / "steamapps"
+        / "common"
+        / "Aseprite"
+        / "data"
+        / "extensions"
+        / "aseprite-theme"
+    )
+    steam_base.mkdir(parents=True)
+    (steam_base / "sheet.png").write_bytes(b"png")
+    with patch("kameleon.targets.aseprite.shutil.which", return_value=None):
+        assert find_aseprite_base_theme_dir(home=home) == steam_base
+
+    local_bin_base = (
+        home / ".local" / "bin" / "aseprite" / "data" / "extensions" / "aseprite-theme"
+    )
+    local_bin_base.mkdir(parents=True)
+    (local_bin_base / "sheet.png").write_bytes(b"png")
+    with patch("kameleon.targets.aseprite.shutil.which", return_value=None):
+        assert find_aseprite_base_theme_dir(home=home) == local_bin_base
+
+
+def test_default_targets_honors_aseprite_config(tmp_path: Path) -> None:
+    aseprite_out = tmp_path / "custom-aseprite"
+    cfg = Config(
+        enable_plasma=False,
+        enable_flatpak_kde=False,
+        enable_gtk4=False,
+        enable_pywalfox=False,
+        enable_emacs=False,
+        enable_vesktop=False,
+        enable_fluxer=False,
+        enable_ghostty=False,
+        enable_konsole=False,
+        enable_kwi=False,
+        enable_kate=False,
+        enable_godot=False,
+        enable_aseprite=True,
+        aseprite_theme_dir=str(aseprite_out),
+    )
+    targets = default_targets(cfg)
+    assert [t.name for t in targets] == ["aseprite"]
+    assert isinstance(targets[0], AsepriteTarget)
+    assert targets[0].theme_dir == aseprite_out
 
 
 def test_apply_plasma_wallpaper_handles_success_missing_file_and_missing_binary(tmp_path: Path) -> None:

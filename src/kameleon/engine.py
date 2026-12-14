@@ -18,6 +18,7 @@ from kameleon.schema import (
 from kameleon.wallpaper import apply_mode_wallpaper, normalize_wallpaper_path
 from kameleon.sources.matugen import extract_from_wallpaper
 from kameleon.sources.presets import get_paired_preset, get_preset
+from kameleon.targets.aseprite import AsepriteTarget
 from kameleon.targets.base import Target, TargetResult
 from kameleon.targets.emacs import EmacsTarget
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget
@@ -67,6 +68,12 @@ def default_targets(config: Config) -> list[Target]:
     if config.enable_godot:
         godot_dir = Path(config.godot_config_dir) if config.godot_config_dir else None
         targets.append(GodotTarget(config_dir=godot_dir))
+    if config.enable_aseprite:
+        aseprite_dir = Path(config.aseprite_theme_dir) if config.aseprite_theme_dir else None
+        aseprite_base = (
+            Path(config.aseprite_base_theme_dir) if config.aseprite_base_theme_dir else None
+        )
+        targets.append(AsepriteTarget(theme_dir=aseprite_dir, base_theme_dir=aseprite_base))
     return targets
 
 

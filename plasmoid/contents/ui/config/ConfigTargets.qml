@@ -26,7 +26,8 @@ KCM.SimpleKCM {
             enable_konsole: enableKonsole.checked,
             enable_kwi: enableKwi.checked,
             enable_kate: enableKate.checked,
-            enable_godot: enableGodot.checked
+            enable_godot: enableGodot.checked,
+            enable_aseprite: enableAseprite.checked
         });
     }
 
@@ -53,6 +54,7 @@ KCM.SimpleKCM {
             enableKwi.checked = cfg.enable_kwi !== false;
             enableKate.checked = cfg.enable_kate !== false;
             enableGodot.checked = cfg.enable_godot !== false;
+            enableAseprite.checked = cfg.enable_aseprite !== false;
             page._loading = false;
         }
 
@@ -149,6 +151,12 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: enableGodot
             text: i18n("Godot Editor")
+            onToggled: page._markDirty()
+        }
+
+        QQC2.CheckBox {
+            id: enableAseprite
+            text: i18n("Aseprite")
             onToggled: page._markDirty()
         }
     }
