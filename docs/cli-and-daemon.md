@@ -87,6 +87,16 @@ kameleon contrast on
 kameleon contrast off
 ```
 
+### `kameleon color [VALUE] [--mode dark|light]`
+
+Gets or sets the color saturation multiplier (`0.0` to `2.0`, default `1.0`) for dark mode or light mode. When `VALUE` is omitted, prints both multipliers. When `VALUE` is provided, updates the target mode (defaulting to the active mode) and re-applies the theme if that mode is currently active.
+
+```bash
+kameleon color
+kameleon color 1.2 --mode light
+kameleon color 0.8 --mode dark
+```
+
 ### `kameleon status`
 
 Displays the current version, source (`preset` or `wallpaper`), active preset or wallpaper path, mode, `auto-wallpaper` state, active Plasma A/B scheme slot, and whether the background daemon is running.

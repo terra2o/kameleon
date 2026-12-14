@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from kameleon.contrast import boost_palette_contrast
+from kameleon.contrast import apply_color_multiplier, boost_palette_contrast
 from kameleon.renderer import TemplateRenderer
 from kameleon.schema import (
     Config,
@@ -107,6 +107,10 @@ def apply_palette(
     return current_state, results
 
 
+def _active_color_multiplier(cfg: Config, mode: ThemeMode) -> float:
+    return cfg.dark_color_multiplier if mode == "dark" else cfg.light_color_multiplier
+
+
 def apply_preset(
     preset_name: str,
     config: Config | None = None,
@@ -115,6 +119,7 @@ def apply_preset(
 ) -> tuple[Palette, KameleonState, list[TargetResult]]:
     cfg = config or load_config()
     palette = get_preset(preset_name)
+    palette = apply_color_multiplier(palette, _active_color_multiplier(cfg, palette.mode))
     if cfg.more_contrast:
         palette = boost_palette_contrast(palette)
     state, results = apply_palette(
@@ -145,6 +150,7 @@ def apply_wallpaper(
         source_color_index=cfg.matugen_source_color_index,
         contrast=0.30 if cfg.more_contrast else 0.0,
     )
+    palette = apply_color_multiplier(palette, _active_color_multiplier(cfg, palette.mode))
     if auto_wallpaper is not None:
         current_state.auto_wallpaper = auto_wallpaper
     state, results = apply_palette(

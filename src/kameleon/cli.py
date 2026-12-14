@@ -235,12 +235,62 @@ def cmd_contrast(
         typer.echo(f"More contrast {label}.")
 
 
+@app.command("color")
+def cmd_color(
+    multiplier: Optional[float] = typer.Argument(
+        None,
+        help="Color saturation multiplier (0.0 to 2.0, default 1.0). Omit to show current values.",
+    ),
+    mode: Optional[ThemeMode] = typer.Option(
+        None,
+        "--mode",
+        "-m",
+        help="Target mode (dark or light). Defaults to the active mode.",
+    ),
+) -> None:
+    """Get or set the color multiplier for dark or light mode."""
+    cfg = load_config()
+    state = load_state()
+
+    if multiplier is None:
+        typer.echo(f"dark:  {cfg.dark_color_multiplier:.2f}")
+        typer.echo(f"light: {cfg.light_color_multiplier:.2f}")
+        return
+
+    if multiplier < 0.0 or multiplier > 2.0:
+        typer.secho("error: color multiplier must be between 0.0 and 2.0", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+
+    target_mode: ThemeMode = mode or state.mode
+    if target_mode == "dark":
+        cfg.dark_color_multiplier = round(multiplier, 4)
+    else:
+        cfg.light_color_multiplier = round(multiplier, 4)
+    save_config(cfg)
+
+    palette = None
+    results: list[TargetResult] = []
+    if target_mode == state.mode:
+        try:
+            palette, state, results = reapply_current_theme(cfg)
+        except (FileNotFoundError, MatugenError) as exc:
+            typer.secho(f"error: {exc}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1)
+
+    _notify_daemon_reload()
+    typer.echo(f"Set {target_mode} color multiplier to {multiplier:.2f}")
+    if palette:
+        typer.echo(f"Re-applied '{palette.name}' (scheme={state.active_scheme_name})")
+        _print_results(results)
+
+
 @app.command("status")
 def cmd_status(
     as_json: bool = typer.Option(False, "--json", help="Emit status as JSON."),
 ) -> None:
     """Show current theme source, mode, active A/B scheme, and daemon status."""
     state = load_state()
+    cfg = load_config()
     running = is_daemon_running()
 
     if as_json:
@@ -254,6 +304,8 @@ def cmd_status(
             "active_slot": state.active_slot,
             "active_scheme": state.active_scheme_name,
             "auto_wallpaper": state.auto_wallpaper,
+            "dark_color_multiplier": cfg.dark_color_multiplier,
+            "light_color_multiplier": cfg.light_color_multiplier,
             "daemon_running": running,
             "service_installed": is_systemd_unit_installed(),
             "config_dir": str(get_config_dir()),
@@ -427,7 +479,9 @@ def config_set(
     if validated.enable_wallpaper_switcher and (switcher_turned_on or active_wall_changed):
         apply_mode_wallpaper(active_mode, validated)
 
-    if old_cfg.more_contrast != validated.more_contrast:
+    active_mult_key = "dark_color_multiplier" if active_mode == "dark" else "light_color_multiplier"
+    active_mult_changed = getattr(old_cfg, active_mult_key) != getattr(validated, active_mult_key)
+    if old_cfg.more_contrast != validated.more_contrast or active_mult_changed:
         try:
             reapply_current_theme(validated)
         except (FileNotFoundError, MatugenError) as exc:

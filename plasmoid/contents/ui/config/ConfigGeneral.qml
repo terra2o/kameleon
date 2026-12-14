@@ -29,6 +29,8 @@ KCM.SimpleKCM {
             matugen_scheme: schemeCombo.currentText,
             matugen_source_color_index: colorIndexSpin.value,
             more_contrast: moreContrastCheck.checked,
+            dark_color_multiplier: Math.round(darkColorSlider.value * 100) / 100,
+            light_color_multiplier: Math.round(lightColorSlider.value * 100) / 100,
             debounce_ms: debounceSpin.value
         });
     }
@@ -45,6 +47,8 @@ KCM.SimpleKCM {
             schemeCombo.currentIndex = idx >= 0 ? idx : 0;
             colorIndexSpin.value = cfg.matugen_source_color_index !== undefined ? cfg.matugen_source_color_index : 0;
             moreContrastCheck.checked = cfg.more_contrast === true;
+            darkColorSlider.value = cfg.dark_color_multiplier !== undefined ? Number(cfg.dark_color_multiplier) : 1.0;
+            lightColorSlider.value = cfg.light_color_multiplier !== undefined ? Number(cfg.light_color_multiplier) : 1.0;
             debounceSpin.value = cfg.debounce_ms !== undefined ? cfg.debounce_ms : 300;
             page._loading = false;
         }
@@ -101,6 +105,56 @@ KCM.SimpleKCM {
                 if (!page._loading) {
                     page.configurationChanged();
                 }
+            }
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: i18n("Dark mode color:")
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Slider {
+                id: darkColorSlider
+                Layout.fillWidth: true
+                from: 0.0
+                to: 2.0
+                stepSize: 0.05
+                value: 1.0
+                onMoved: {
+                    if (!page._loading) {
+                        page.configurationChanged();
+                    }
+                }
+            }
+
+            QQC2.Label {
+                Layout.minimumWidth: Kirigami.Units.gridUnit * 2.4
+                horizontalAlignment: Text.AlignRight
+                text: darkColorSlider.value.toFixed(2) + "x"
+            }
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: i18n("Light mode color:")
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Slider {
+                id: lightColorSlider
+                Layout.fillWidth: true
+                from: 0.0
+                to: 2.0
+                stepSize: 0.05
+                value: 1.0
+                onMoved: {
+                    if (!page._loading) {
+                        page.configurationChanged();
+                    }
+                }
+            }
+
+            QQC2.Label {
+                Layout.minimumWidth: Kirigami.Units.gridUnit * 2.4
+                horizontalAlignment: Text.AlignRight
+                text: lightColorSlider.value.toFixed(2) + "x"
             }
         }
 
