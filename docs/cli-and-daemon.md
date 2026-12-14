@@ -77,6 +77,16 @@ kameleon auto off
 
 When enabled, `kameleon` immediately extracts and applies the active Plasma wallpaper (if detected) and persists `auto_wallpaper: true` in `state.json` so the background daemon tracks future wallpaper changes.
 
+### `kameleon contrast [on|off|toggle]`
+
+Enables, disables, or toggles the `more_contrast` option (`toggle` is the default when no argument is passed) and immediately re-applies the active preset or wallpaper palette.
+
+```bash
+kameleon contrast toggle
+kameleon contrast on
+kameleon contrast off
+```
+
 ### `kameleon status`
 
 Displays the current version, source (`preset` or `wallpaper`), active preset or wallpaper path, mode, `auto-wallpaper` state, active Plasma A/B scheme slot, and whether the background daemon is running.

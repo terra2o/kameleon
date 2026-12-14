@@ -280,3 +280,91 @@ def test_extract_from_wallpaper_passes_source_color_index_and_falls_back(tmp_pat
         assert len(calls) == 2
         assert "--source-color-index" in calls[0]
         assert "--source-color-index" not in calls[1]
+
+
+def test_boost_palette_contrast_preserves_readability_on_all_builtin_presets() -> None:
+    from kameleon.contrast import boost_palette_contrast
+
+    for meta in list_presets():
+        if not meta.builtin:
+            continue
+        base = get_preset(meta.name)
+        boosted = boost_palette_contrast(base)
+        m = boosted.material
+
+        # text-on-background and text-on-surface must remain clearly readable
+        assert _contrast_ratio(m.on_background, m.background) >= 7.0, meta.name
+        assert _contrast_ratio(m.on_surface, m.surface) >= 6.0, meta.name
+        assert _contrast_ratio(m.on_surface, m.surface_container_high) >= 6.0, meta.name
+        assert _contrast_ratio(m.on_surface_variant, m.surface) >= 4.5, meta.name
+        assert _contrast_ratio(m.on_surface_variant, m.surface_container_high) >= 4.5, meta.name
+        assert _contrast_ratio(m.on_primary, m.primary) >= 4.5, meta.name
+        assert _contrast_ratio(m.on_primary_container, m.primary_container) >= 4.5, meta.name
+        assert _contrast_ratio(m.on_secondary_container, m.secondary_container) >= 4.5, meta.name
+        assert _contrast_ratio(m.on_tertiary_container, m.tertiary_container) >= 4.5, meta.name
+        assert _contrast_ratio(m.on_error_container, m.error_container) >= 4.5, meta.name
+
+        # surface hierarchy separation should increase slightly
+        base_diff = _contrast_ratio(base.material.surface_container_high, base.material.background)
+        boosted_diff = _contrast_ratio(m.surface_container_high, m.background)
+        assert boosted_diff > base_diff, f"{meta.name} surface separation did not increase"
+
+
+def test_extract_from_wallpaper_with_contrast_and_fallback(tmp_path: Path) -> None:
+    wall = tmp_path / "wall.png"
+    wall.write_bytes(b"png")
+
+    sample_json = json.dumps(
+        {
+            "colors": {
+                "background": {"dark": {"color": "#151218"}},
+                "on_background": {"dark": {"color": "#e7e0e8"}},
+                "surface": {"dark": {"color": "#151218"}},
+                "surface_container_high": {"dark": {"color": "#2b2830"}},
+                "on_surface": {"dark": {"color": "#e7e0e8"}},
+                "on_surface_variant": {"dark": {"color": "#958e99"}},
+                "primary": {"dark": {"color": "#d6bbfb"}},
+                "on_primary": {"dark": {"color": "#3b255b"}},
+                "secondary": {"dark": {"color": "#cfc2da"}},
+                "tertiary": {"dark": {"color": "#f2b7c2"}},
+                "outline": {"dark": {"color": "#958e99"}},
+                "error": {"dark": {"color": "#ffb4ab"}},
+            }
+        }
+    )
+
+    calls: list[list[str]] = []
+
+    def fake_run_with_contrast(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, sample_json, "")
+
+    with (
+        patch("kameleon.sources.matugen.shutil.which", return_value="/usr/bin/matugen"),
+        patch("kameleon.sources.matugen.subprocess.run", side_effect=fake_run_with_contrast),
+    ):
+        palette = extract_from_wallpaper(wall, mode="dark", contrast=0.30)
+        assert "--contrast" in calls[0]
+        assert calls[0][calls[0].index("--contrast") + 1] == "0.30"
+        # readability guard still guarantees on_surface_variant meets >= 4.5
+        assert _contrast_ratio(palette.material.on_surface_variant, palette.material.surface_container_high) >= 4.5
+
+    calls.clear()
+
+    def fake_run_no_contrast_flag(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if "--contrast" in cmd:
+            return subprocess.CompletedProcess(cmd, 2, "", "error: unexpected argument '--contrast' found")
+        return subprocess.CompletedProcess(cmd, 0, sample_json, "")
+
+    with (
+        patch("kameleon.sources.matugen.shutil.which", return_value="/usr/bin/matugen"),
+        patch("kameleon.sources.matugen.subprocess.run", side_effect=fake_run_no_contrast_flag),
+    ):
+        palette = extract_from_wallpaper(wall, mode="dark", contrast=0.30)
+        assert len(calls) == 2
+        assert "--contrast" in calls[0]
+        assert "--contrast" not in calls[1]
+        # fallback applies python contrast boost
+        assert palette.material.background != "#151218"
+        assert _contrast_ratio(palette.material.on_surface_variant, palette.material.surface_container_high) >= 4.5

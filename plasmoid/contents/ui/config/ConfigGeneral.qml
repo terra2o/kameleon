@@ -28,6 +28,7 @@ KCM.SimpleKCM {
         backend.saveConfig({
             matugen_scheme: schemeCombo.currentText,
             matugen_source_color_index: colorIndexSpin.value,
+            more_contrast: moreContrastCheck.checked,
             debounce_ms: debounceSpin.value
         });
     }
@@ -43,6 +44,7 @@ KCM.SimpleKCM {
             const idx = page._schemes.indexOf(cfg.matugen_scheme || "scheme-tonal-spot");
             schemeCombo.currentIndex = idx >= 0 ? idx : 0;
             colorIndexSpin.value = cfg.matugen_source_color_index !== undefined ? cfg.matugen_source_color_index : 0;
+            moreContrastCheck.checked = cfg.more_contrast === true;
             debounceSpin.value = cfg.debounce_ms !== undefined ? cfg.debounce_ms : 300;
             page._loading = false;
         }
@@ -85,6 +87,17 @@ KCM.SimpleKCM {
             from: 0
             to: 4
             onValueModified: {
+                if (!page._loading) {
+                    page.configurationChanged();
+                }
+            }
+        }
+
+        QQC2.CheckBox {
+            id: moreContrastCheck
+            Kirigami.FormData.label: i18n("Contrast:")
+            text: i18n("More contrast")
+            onToggled: {
                 if (!page._loading) {
                     page.configurationChanged();
                 }

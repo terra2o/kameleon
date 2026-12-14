@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
+from kameleon.contrast import boost_palette_contrast
 from kameleon.renderer import TemplateRenderer
 from kameleon.schema import (
     Config,
@@ -112,11 +113,14 @@ def apply_preset(
     state_path: Path | None = None,
     targets: list[Target] | None = None,
 ) -> tuple[Palette, KameleonState, list[TargetResult]]:
+    cfg = config or load_config()
     palette = get_preset(preset_name)
+    if cfg.more_contrast:
+        palette = boost_palette_contrast(palette)
     state, results = apply_palette(
         palette,
         state=load_state(state_path),
-        config=config,
+        config=cfg,
         targets=targets,
         state_path=state_path,
     )
@@ -139,6 +143,7 @@ def apply_wallpaper(
         mode=resolved_mode,
         scheme_type=cfg.matugen_scheme,
         source_color_index=cfg.matugen_source_color_index,
+        contrast=0.30 if cfg.more_contrast else 0.0,
     )
     if auto_wallpaper is not None:
         current_state.auto_wallpaper = auto_wallpaper
@@ -280,3 +285,29 @@ def set_mode_wallpaper(
     if resolved_str is not None and load_state(state_path).mode == mode:
         result = apply_mode_wallpaper(mode, cfg)
     return cfg, result
+
+
+def reapply_current_theme(
+    config: Config | None = None,
+    state_path: Path | None = None,
+    targets: list[Target] | None = None,
+) -> tuple[Palette | None, KameleonState, list[TargetResult]]:
+    cfg = config or load_config()
+    current_state = load_state(state_path)
+    if current_state.source == "wallpaper" and current_state.wallpaper:
+        if Path(current_state.wallpaper).expanduser().is_file():
+            return apply_wallpaper(
+                current_state.wallpaper,
+                mode=current_state.mode,
+                config=cfg,
+                state_path=state_path,
+                targets=targets,
+            )
+    elif current_state.source == "preset" and current_state.preset:
+        return apply_preset(
+            current_state.preset,
+            config=cfg,
+            state_path=state_path,
+            targets=targets,
+        )
+    return None, current_state, []

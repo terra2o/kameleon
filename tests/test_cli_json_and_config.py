@@ -242,3 +242,35 @@ def test_config_set_json_applies_active_mode_wallpaper(tmp_path: Path, monkeypat
     parsed = json.loads(res.output)
     assert parsed["light_wallpaper"] == str(light_img)
     assert applied == [str(light_img.resolve())]
+
+
+def test_contrast_command_and_config_set_reapply_theme(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    save_state(KameleonState(source="preset", preset="catppuccin-mocha", mode="dark"))
+
+    reapplied: list[bool] = []
+    reloads = {"count": 0}
+    monkeypatch.setattr("kameleon.cli._notify_daemon_reload", lambda: reloads.__setitem__("count", reloads["count"] + 1))
+
+    def fake_reapply(cfg: Config):
+        reapplied.append(cfg.more_contrast)
+        from kameleon.sources.presets import get_preset
+        return get_preset("catppuccin-mocha"), KameleonState(source="preset", preset="catppuccin-mocha", mode="dark"), []
+
+    monkeypatch.setattr("kameleon.cli.reapply_current_theme", fake_reapply)
+
+    res_on = runner.invoke(app, ["contrast", "on"])
+    assert res_on.exit_code == 0, res_on.output
+    assert load_config().more_contrast is True
+    assert reapplied == [True]
+
+    res_toggle = runner.invoke(app, ["contrast", "toggle"])
+    assert res_toggle.exit_code == 0, res_toggle.output
+    assert load_config().more_contrast is False
+    assert reapplied == [True, False]
+
+    res_set = runner.invoke(app, ["config", "set", "--json", '{"more_contrast": true}'])
+    assert res_set.exit_code == 0, res_set.output
+    assert json.loads(res_set.output)["more_contrast"] is True
+    assert reapplied == [True, False, True]
+    assert reloads["count"] == 3
