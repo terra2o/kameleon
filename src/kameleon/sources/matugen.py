@@ -12,7 +12,7 @@ from kameleon.schema import (
     MaterialColors,
     Palette,
     ThemeMode,
-    hex_to_rgb,
+    blend_hex,
 )
 
 
@@ -22,15 +22,6 @@ class MatugenError(RuntimeError):
 
 class MatugenNotFoundError(MatugenError):
     pass
-
-
-def _blend(hex_a: str, hex_b: str, weight_b: float) -> str:
-    ra, ga, ba = hex_to_rgb(hex_a)
-    rb, gb, bb = hex_to_rgb(hex_b)
-    r = round(ra * (1.0 - weight_b) + rb * weight_b)
-    g = round(ga * (1.0 - weight_b) + gb * weight_b)
-    b = round(ba * (1.0 - weight_b) + bb * weight_b)
-    return f"#{max(0, min(255, r)):02x}{max(0, min(255, g)):02x}{max(0, min(255, b)):02x}"
 
 
 def _unwrap_color_value(entry: Any, mode: ThemeMode) -> str | None:
@@ -112,16 +103,16 @@ def _synthesize_ansi(material: MaterialColors, mode: ThemeMode) -> AnsiColors:
         color2=material.tertiary,
         color3=material.secondary,
         color4=material.primary,
-        color5=material.primary_container if mode == "light" else _blend(material.primary, material.tertiary, 0.5),
-        color6=material.secondary_container if mode == "light" else _blend(material.secondary, material.primary, 0.35),
+        color5=material.primary_container if mode == "light" else blend_hex(material.primary, material.tertiary, 0.5),
+        color6=material.secondary_container if mode == "light" else blend_hex(material.secondary, material.primary, 0.35),
         color7=material.on_surface,
         color8=material.outline,
-        color9=_blend(material.error, fg_target, 0.2),
-        color10=_blend(material.tertiary, fg_target, 0.2),
-        color11=_blend(material.secondary, fg_target, 0.2),
-        color12=_blend(material.primary, fg_target, 0.2),
-        color13=_blend(material.tertiary, material.primary, 0.5),
-        color14=_blend(material.secondary, fg_target, 0.3),
+        color9=blend_hex(material.error, fg_target, 0.2),
+        color10=blend_hex(material.tertiary, fg_target, 0.2),
+        color11=blend_hex(material.secondary, fg_target, 0.2),
+        color12=blend_hex(material.primary, fg_target, 0.2),
+        color13=blend_hex(material.tertiary, material.primary, 0.5),
+        color14=blend_hex(material.secondary, fg_target, 0.3),
         color15=material.on_background,
     )
 

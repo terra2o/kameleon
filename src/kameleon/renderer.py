@@ -7,6 +7,7 @@ from jinja2 import ChoiceLoader, Environment, FileSystemLoader
 
 from kameleon.schema import (
     Palette,
+    blend_hex,
     get_config_dir,
     hex_to_rgb_str,
     hex_to_rgba_str,
@@ -35,6 +36,7 @@ class TemplateRenderer:
         self.env.filters["rgb"] = hex_to_rgb_str
         self.env.filters["rgba"] = hex_to_rgba_str
         self.env.filters["strip_hash"] = _strip_hash
+        self.env.filters["blend"] = blend_hex
 
     def render(self, template_name: str, palette: Palette, **extra: Any) -> str:
         template = self.env.get_template(template_name)
