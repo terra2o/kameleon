@@ -129,7 +129,11 @@ def test_daemon_lifecycle_commands(monkeypatch) -> None:
 def test_plasmoid_install_and_uninstall(tmp_path: Path, monkeypatch) -> None:
     fake_plasmoid = tmp_path / "plasmoid"
     fake_plasmoid.mkdir()
-    (fake_plasmoid / "metadata.json").write_text('{"KPlugin":{"Id":"org.kameleon.plasmoid"}}', encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "kameleon"\nversion = "1.2.3"\n', encoding="utf-8")
+    (fake_plasmoid / "metadata.json").write_text(
+        '{"KPlugin":{"Id":"org.kameleon.plasmoid","Version":"0.0.1"}}',
+        encoding="utf-8",
+    )
 
     calls: list[list[str]] = []
 
@@ -145,6 +149,8 @@ def test_plasmoid_install_and_uninstall(tmp_path: Path, monkeypatch) -> None:
     install_res = runner.invoke(app, ["plasmoid", "install", str(fake_plasmoid)])
     assert install_res.exit_code == 0, install_res.output
     assert "Installed org.kameleon.plasmoid" in install_res.output
+    synced_meta = json.loads((fake_plasmoid / "metadata.json").read_text(encoding="utf-8"))
+    assert synced_meta["KPlugin"]["Version"] == "1.2.3"
 
     uninstall_res = runner.invoke(app, ["plasmoid", "uninstall"])
     assert uninstall_res.exit_code == 0, uninstall_res.output
@@ -331,3 +337,114 @@ def test_color_command_and_config_set_multipliers(tmp_path: Path, monkeypatch) -
     assert status_data["dark_color_multiplier"] == 1.1
     assert status_data["light_color_multiplier"] == 1.2
     assert reloads["count"] == 3
+
+
+def test_styles_cli_set_show_clear_and_toggle(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    save_state(KameleonState(mode="dark"))
+
+    calls: list[list[str]] = []
+    reloads = {"count": 0}
+    monkeypatch.setattr("kameleon.cli._notify_daemon_reload", lambda: reloads.__setitem__("count", reloads["count"] + 1))
+
+    def fake_run(cmd, capture_output=True, text=True, check=False):
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    def fake_which(name: str):
+        if name in {"plasma-apply-desktoptheme", "plasma-apply-cursortheme", "kwriteconfig6"}:
+            return f"/usr/bin/{name}"
+        return None
+
+    monkeypatch.setattr("kameleon.styles.shutil.which", fake_which)
+    monkeypatch.setattr("kameleon.styles.subprocess.run", fake_run)
+
+    # setting light styles while in dark mode saves without applying
+    res_light = runner.invoke(
+        app,
+        ["styles", "set", "light", "--app", "Breeze", "--plasma", "breeze-light", "--icons", "breeze"],
+    )
+    assert res_light.exit_code == 0, res_light.output
+    assert calls == []
+
+    # setting dark styles while in dark mode saves and applies immediately
+    res_dark = runner.invoke(
+        app,
+        [
+            "styles",
+            "set",
+            "dark",
+            "--app",
+            "Klassy",
+            "--plasma",
+            "klassy-dark",
+            "--cursor",
+            "Bibata-Modern-Classic",
+            "--icons",
+            "breeze-dark",
+            "--splash",
+            "org.kde.breezedark.desktop",
+        ],
+    )
+    assert res_dark.exit_code == 0, res_dark.output
+    assert ["/usr/bin/plasma-apply-desktoptheme", "klassy-dark"] in calls
+    assert ["/usr/bin/plasma-apply-cursortheme", "Bibata-Modern-Classic"] in calls
+
+    res_show = runner.invoke(app, ["styles", "show", "--json"])
+    assert res_show.exit_code == 0, res_show.output
+    shown = json.loads(res_show.output)
+    assert shown["enable_style_switcher"] is True
+    assert shown["dark_application_style"] == "Klassy"
+    assert shown["light_plasma_style"] == "breeze-light"
+    assert shown["dark_splash_screen"] == "org.kde.breezedark.desktop"
+
+    # off disables without applying; on re-enables and applies active mode
+    res_off = runner.invoke(app, ["styles", "off"])
+    assert res_off.exit_code == 0, res_off.output
+    assert load_config().enable_style_switcher is False
+
+    calls.clear()
+    res_on = runner.invoke(app, ["styles", "on"])
+    assert res_on.exit_code == 0, res_on.output
+    assert load_config().enable_style_switcher is True
+    assert ["/usr/bin/plasma-apply-desktoptheme", "klassy-dark"] in calls
+
+    # clear single kind for dark, then clear all
+    res_clear_plasma = runner.invoke(app, ["styles", "clear", "dark", "--kind", "plasma"])
+    assert res_clear_plasma.exit_code == 0, res_clear_plasma.output
+    assert load_config().dark_plasma_style is None
+    assert load_config().light_plasma_style == "breeze-light"
+
+    res_clear_all = runner.invoke(app, ["styles", "clear", "all"])
+    assert res_clear_all.exit_code == 0, res_clear_all.output
+    assert load_config().light_plasma_style is None
+    assert reloads["count"] >= 5
+
+
+def test_config_show_meta_and_set_json_styles(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    save_state(KameleonState(mode="light"))
+    monkeypatch.setattr("kameleon.cli._notify_daemon_reload", lambda: None)
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, capture_output=True, text=True, check=False):
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("kameleon.styles.shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("kameleon.styles.subprocess.run", fake_run)
+
+    show_res = runner.invoke(app, ["config", "show", "--json"])
+    assert show_res.exit_code == 0, show_res.output
+    meta = json.loads(show_res.output)["_meta"]
+    for key in ("application_styles", "plasma_styles", "cursor_themes", "icon_themes", "splash_screens"):
+        assert key in meta
+
+    set_res = runner.invoke(
+        app,
+        ["config", "set", "--json", json.dumps({"light_plasma_style": "breeze-light"})],
+    )
+    assert set_res.exit_code == 0, set_res.output
+    assert json.loads(set_res.output)["light_plasma_style"] == "breeze-light"
+    assert ["/usr/bin/plasma-apply-desktoptheme", "breeze-light"] in calls

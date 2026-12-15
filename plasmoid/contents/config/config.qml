@@ -13,6 +13,11 @@ ConfigModel {
         source: "config/ConfigWallpapers.qml"
     }
     ConfigCategory {
+        name: i18n("Styles")
+        icon: "preferences-desktop-theme"
+        source: "config/ConfigStyles.qml"
+    }
+    ConfigCategory {
         name: i18n("Targets")
         icon: "applications-other"
         source: "config/ConfigTargets.qml"

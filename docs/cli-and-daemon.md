@@ -65,6 +65,21 @@ kameleon wallpapers clear dark
 kameleon wallpapers clear all
 ```
 
+### `kameleon styles <set|clear|show|list|on|off>`
+
+Configures separate dark mode and light mode KDE styles (application style, Plasma style, cursor theme, icon theme, and splash screen) stored in `~/.config/kameleon/config.json`. Disable with `kameleon styles off` to keep whatever styles are already set in KDE System Settings.
+
+```bash
+kameleon styles set dark --app Klassy --plasma klassy-dark --cursor Bibata-Modern-Classic --icons breeze-dark --splash org.kde.breezedark.desktop
+kameleon styles set light --app Breeze --plasma breeze-light --icons breeze --splash org.kde.breeze.desktop
+kameleon styles list
+kameleon styles show
+kameleon styles off
+kameleon styles on
+kameleon styles clear dark --kind plasma
+kameleon styles clear all
+```
+
 ### `kameleon auto [on|off|toggle] [--mode dark|light]`
 
 Enables, disables, or toggles automatic wallpaper syncing (`toggle` is the default when no argument is passed).
