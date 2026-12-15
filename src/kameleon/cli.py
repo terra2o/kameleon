@@ -24,6 +24,7 @@ from kameleon.engine import (
     apply_wallpaper,
     reapply_current_theme,
     set_auto_wallpaper,
+    set_mode_styles,
     set_mode_wallpaper,
 )
 from kameleon.plasmoid_pkg import install_plasmoid, uninstall_plasmoid
@@ -38,6 +39,13 @@ from kameleon.schema import (
 )
 from kameleon.sources.matugen import MatugenError
 from kameleon.sources.presets import list_presets
+from kameleon.styles import (
+    STYLE_FIELDS,
+    STYLE_KINDS,
+    StyleKind,
+    apply_mode_styles,
+    list_all_styles,
+)
 from kameleon.targets.base import TargetResult
 from kameleon.wallpaper import apply_mode_wallpaper
 
@@ -62,10 +70,15 @@ wallpapers_app = typer.Typer(
     help="Configure light and dark mode wallpapers.",
     no_args_is_help=True,
 )
+styles_app = typer.Typer(
+    help="Configure light and dark mode KDE styles (application, plasma, cursor, icons, splash).",
+    no_args_is_help=True,
+)
 app.add_typer(daemon_app, name="daemon")
 app.add_typer(config_app, name="config")
 app.add_typer(plasmoid_app, name="plasmoid")
 app.add_typer(wallpapers_app, name="wallpapers")
+app.add_typer(styles_app, name="styles")
 
 
 def _print_results(results: list[TargetResult]) -> None:
@@ -425,12 +438,18 @@ def config_show(
     cfg = load_config()
     cfg_dir = get_config_dir()
     if as_json:
+        discovered_styles = list_all_styles()
         payload = cfg.model_dump()
         payload["_meta"] = {
             "config_dir": str(cfg_dir),
             "presets_dir": str(cfg_dir / "presets"),
             "default_templates_dir": str(cfg_dir / "templates"),
             "matugen_schemes": list(MATUGEN_SCHEMES),
+            "application_styles": discovered_styles["application"],
+            "plasma_styles": discovered_styles["plasma"],
+            "cursor_themes": discovered_styles["cursor"],
+            "icon_themes": discovered_styles["icons"],
+            "splash_screens": discovered_styles["splash"],
         }
         typer.echo(json.dumps(payload))
         return
@@ -478,6 +497,20 @@ def config_set(
     active_wall_changed = getattr(old_cfg, active_key) != getattr(validated, active_key)
     if validated.enable_wallpaper_switcher and (switcher_turned_on or active_wall_changed):
         apply_mode_wallpaper(active_mode, validated)
+
+    style_switcher_turned_on = (not old_cfg.enable_style_switcher) and validated.enable_style_switcher
+    if validated.enable_style_switcher:
+        if style_switcher_turned_on:
+            apply_mode_styles(active_mode, validated)
+        else:
+            changed_style_kinds = [
+                kind
+                for kind, (dark_field, light_field) in STYLE_FIELDS.items()
+                if getattr(old_cfg, dark_field if active_mode == "dark" else light_field)
+                != getattr(validated, dark_field if active_mode == "dark" else light_field)
+            ]
+            if changed_style_kinds:
+                apply_mode_styles(active_mode, validated, kinds=changed_style_kinds)
 
     active_mult_key = "dark_color_multiplier" if active_mode == "dark" else "light_color_multiplier"
     active_mult_changed = getattr(old_cfg, active_mult_key) != getattr(validated, active_mult_key)
@@ -575,6 +608,155 @@ def wallpapers_off() -> None:
     save_config(cfg)
     _notify_daemon_reload()
     typer.echo("Wallpaper switcher disabled.")
+
+
+@styles_app.command("show")
+def styles_show(
+    as_json: bool = typer.Option(False, "--json", help="Emit style settings as JSON."),
+) -> None:
+    """Show configured light and dark mode KDE styles."""
+    cfg = load_config()
+    state = load_state()
+    if as_json:
+        payload = {
+            "enable_style_switcher": cfg.enable_style_switcher,
+            "mode": state.mode,
+            "dark_application_style": cfg.dark_application_style,
+            "light_application_style": cfg.light_application_style,
+            "dark_plasma_style": cfg.dark_plasma_style,
+            "light_plasma_style": cfg.light_plasma_style,
+            "dark_cursor_theme": cfg.dark_cursor_theme,
+            "light_cursor_theme": cfg.light_cursor_theme,
+            "dark_icon_theme": cfg.dark_icon_theme,
+            "light_icon_theme": cfg.light_icon_theme,
+            "dark_splash_screen": cfg.dark_splash_screen,
+            "light_splash_screen": cfg.light_splash_screen,
+        }
+        typer.echo(json.dumps(payload))
+        return
+
+    typer.echo(f"  enabled: {('on' if cfg.enable_style_switcher else 'off')}")
+    typer.echo(f"  mode:    {state.mode}")
+    for kind, (dark_field, light_field) in STYLE_FIELDS.items():
+        dark_val = getattr(cfg, dark_field) or "not set"
+        light_val = getattr(cfg, light_field) or "not set"
+        typer.echo(f"  {kind} (dark):  {dark_val}")
+        typer.echo(f"  {kind} (light): {light_val}")
+
+
+@styles_app.command("list")
+def styles_list(
+    as_json: bool = typer.Option(False, "--json", help="Emit available styles as JSON."),
+) -> None:
+    """List installed application, plasma, cursor, icon, and splash styles."""
+    discovered = list_all_styles()
+    if as_json:
+        typer.echo(json.dumps(discovered))
+        return
+
+    for kind in STYLE_KINDS:
+        typer.echo(f"{kind}:")
+        items = discovered[kind]
+        if not items:
+            typer.echo("  (none detected)")
+        else:
+            for item in items:
+                typer.echo(f"  {item}")
+
+
+@styles_app.command("set")
+def styles_set(
+    mode: ThemeMode = typer.Argument(..., help="Target mode: dark or light."),
+    app_style: Optional[str] = typer.Option(None, "--app", help="Qt application widget style."),
+    plasma: Optional[str] = typer.Option(None, "--plasma", help="Plasma desktoptheme ID."),
+    cursor: Optional[str] = typer.Option(None, "--cursor", help="Cursor theme name."),
+    icons: Optional[str] = typer.Option(None, "--icons", help="Icon theme name."),
+    splash: Optional[str] = typer.Option(None, "--splash", help="Splash screen theme ID (or 'None')."),
+) -> None:
+    """Set one or more styles for dark or light mode."""
+    updates: dict[StyleKind, str | None] = {}
+    if app_style is not None:
+        updates["application"] = app_style
+    if plasma is not None:
+        updates["plasma"] = plasma
+    if cursor is not None:
+        updates["cursor"] = cursor
+    if icons is not None:
+        updates["icons"] = icons
+    if splash is not None:
+        updates["splash"] = splash
+
+    if not updates:
+        typer.secho(
+            "error: pass at least one of --app, --plasma, --cursor, --icons, or --splash",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    _, results = set_mode_styles(mode, updates)
+    _notify_daemon_reload()
+    typer.echo(f"Updated {mode} mode styles ({', '.join(updates.keys())}).")
+    if results:
+        _print_results(results)
+
+
+@styles_app.command("clear")
+def styles_clear(
+    target: Literal["dark", "light", "all"] = typer.Argument(
+        "all",
+        help="Which mode to clear: dark, light, or all.",
+    ),
+    kind: Literal["app", "application", "plasma", "cursor", "icons", "splash", "all"] = typer.Option(
+        "all",
+        "--kind",
+        "-k",
+        help="Which style kind to clear.",
+    ),
+) -> None:
+    """Clear configured dark and/or light styles without changing current KDE settings."""
+    cfg = load_config()
+    resolved_kinds: tuple[StyleKind, ...]
+    if kind == "all":
+        resolved_kinds = STYLE_KINDS
+    elif kind == "app":
+        resolved_kinds = ("application",)
+    else:
+        resolved_kinds = (kind,)
+
+    for item in resolved_kinds:
+        dark_field, light_field = STYLE_FIELDS[item]
+        if target in ("dark", "all"):
+            setattr(cfg, dark_field, None)
+        if target in ("light", "all"):
+            setattr(cfg, light_field, None)
+
+    save_config(cfg)
+    _notify_daemon_reload()
+    typer.echo(f"Cleared {kind} style(s) for {target} mode.")
+
+
+@styles_app.command("on")
+def styles_on() -> None:
+    """Enable automatic light/dark KDE style switching."""
+    cfg = load_config()
+    cfg.enable_style_switcher = True
+    save_config(cfg)
+    results = apply_mode_styles(load_state().mode, cfg)
+    _notify_daemon_reload()
+    typer.echo("Style switcher enabled.")
+    if results:
+        _print_results(results)
+
+
+@styles_app.command("off")
+def styles_off() -> None:
+    """Disable automatic light/dark KDE style switching."""
+    cfg = load_config()
+    cfg.enable_style_switcher = False
+    save_config(cfg)
+    _notify_daemon_reload()
+    typer.echo("Style switcher disabled.")
 
 
 @plasmoid_app.command("install")

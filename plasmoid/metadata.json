@@ -3,9 +3,10 @@
     "KPlugin": {
         "Authors": [
             {
-                "Name": "kameleon contributors"
+                "Name": "terra2o"
             }
         ],
+        "BugReportUrl": "https://github.com/terra2o/kameleon/issues",
         "Category": "System Information",
         "Description": "Switch color presets, dark/light mode, dynamic wallpaper themes, and manage the kameleon daemon",
         "EnabledByDefault": true,
@@ -13,7 +14,8 @@
         "Id": "org.kameleon.plasmoid",
         "License": "GPL-3.0-or-later",
         "Name": "Kameleon",
-        "Version": "0.5.0"
+        "Version": "0.11.0",
+        "Website": "https://github.com/terra2o/kameleon"
     },
     "X-Plasma-API": "declarativeappletscript",
     "X-Plasma-API-Minimum-Version": "6.0",

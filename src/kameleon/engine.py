@@ -15,6 +15,7 @@ from kameleon.schema import (
     save_config,
     save_state,
 )
+from kameleon.styles import STYLE_FIELDS, StyleKind, apply_mode_styles
 from kameleon.wallpaper import apply_mode_wallpaper, normalize_wallpaper_path
 from kameleon.sources.matugen import extract_from_wallpaper
 from kameleon.sources.presets import get_paired_preset, get_preset
@@ -109,6 +110,7 @@ def apply_palette(
         wall_result = apply_mode_wallpaper(palette.mode, cfg)
         if wall_result is not None:
             results.append(wall_result)
+        results.extend(apply_mode_styles(palette.mode, cfg))
 
     save_state(current_state, state_path)
     return current_state, results
@@ -208,6 +210,24 @@ def set_auto_wallpaper(
     return None, current_state, []
 
 
+_STYLE_TARGET_NAMES: frozenset[str] = frozenset(
+    {"application-style", "plasma-style", "cursor-theme", "icon-theme", "splash-screen"}
+)
+
+
+def _append_missing_mode_extras(
+    results: list[TargetResult],
+    mode: ThemeMode,
+    cfg: Config,
+) -> None:
+    if not any(r.name == "plasma-wallpaper" for r in results):
+        wall_result = apply_mode_wallpaper(mode, cfg)
+        if wall_result is not None:
+            results.append(wall_result)
+    if not any(r.name in _STYLE_TARGET_NAMES for r in results):
+        results.extend(apply_mode_styles(mode, cfg))
+
+
 def apply_mode(
     mode_arg: Literal["dark", "light", "toggle"],
     config: Config | None = None,
@@ -230,10 +250,7 @@ def apply_mode(
             state_path=state_path,
             targets=targets,
         )
-        if not any(r.name == "plasma-wallpaper" for r in results):
-            wall_result = apply_mode_wallpaper(new_mode, cfg)
-            if wall_result is not None:
-                results.append(wall_result)
+        _append_missing_mode_extras(results, new_mode, cfg)
         return palette, state, results
 
     if current_state.source == "preset" and current_state.preset:
@@ -245,10 +262,7 @@ def apply_mode(
                 state_path=state_path,
                 targets=targets,
             )
-            if not any(r.name == "plasma-wallpaper" for r in results):
-                wall_result = apply_mode_wallpaper(new_mode, cfg)
-                if wall_result is not None:
-                    results.append(wall_result)
+            _append_missing_mode_extras(results, new_mode, cfg)
             return palette, state, results
 
     # fallback: no paired preset or wallpaper yet; update mode and sync gsettings
@@ -266,9 +280,7 @@ def apply_mode(
             warnings=warnings,
         )
     ]
-    wall_result = apply_mode_wallpaper(new_mode, cfg)
-    if wall_result is not None:
-        results.append(wall_result)
+    _append_missing_mode_extras(results, new_mode, cfg)
     return None, current_state, results
 
 
@@ -298,6 +310,32 @@ def set_mode_wallpaper(
     if resolved_str is not None and load_state(state_path).mode == mode:
         result = apply_mode_wallpaper(mode, cfg)
     return cfg, result
+
+
+def set_mode_styles(
+    mode: ThemeMode,
+    updates: dict[StyleKind, str | None],
+    config: Config | None = None,
+    config_path: Path | None = None,
+    state_path: Path | None = None,
+) -> tuple[Config, list[TargetResult]]:
+    cfg = config.model_copy() if config is not None else load_config(config_path)
+    changed_kinds: list[StyleKind] = []
+    for kind, raw_val in updates.items():
+        dark_field, light_field = STYLE_FIELDS[kind]
+        field_name = dark_field if mode == "dark" else light_field
+        cleaned = raw_val.strip() if raw_val is not None and raw_val.strip() else None
+        if getattr(cfg, field_name) != cleaned:
+            setattr(cfg, field_name, cleaned)
+        if cleaned is not None:
+            changed_kinds.append(kind)
+
+    save_config(cfg, config_path)
+
+    results: list[TargetResult] = []
+    if changed_kinds and cfg.enable_style_switcher and load_state(state_path).mode == mode:
+        results = apply_mode_styles(mode, cfg, kinds=changed_kinds)
+    return cfg, results
 
 
 def reapply_current_theme(

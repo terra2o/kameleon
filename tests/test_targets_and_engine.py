@@ -1632,3 +1632,101 @@ def test_set_mode_wallpaper_persists_and_applies_only_for_active_mode(tmp_path: 
         assert calls == [["/usr/bin/plasma-apply-wallpaperimage", str(dark_img.resolve())]]
 
     assert apply_mode_wallpaper("light", cfg_dark.model_copy(update={"enable_wallpaper_switcher": False})) is None
+
+
+def test_style_switcher_applies_on_mode_change_and_respects_disable(tmp_path: Path) -> None:
+    from kameleon.styles import (
+        apply_mode_styles,
+        list_cursor_themes,
+        list_icon_themes,
+        list_plasma_styles,
+        list_splash_screens,
+    )
+
+    data_dir = tmp_path / "share"
+    (data_dir / "plasma" / "desktoptheme" / "klassy-dark").mkdir(parents=True)
+    (data_dir / "plasma" / "desktoptheme" / "klassy-dark" / "metadata.json").write_text("{}", encoding="utf-8")
+    (data_dir / "icons" / "Bibata-Modern-Classic" / "cursors").mkdir(parents=True)
+    (data_dir / "icons" / "breeze-dark" / "16x16").mkdir(parents=True)
+    (data_dir / "icons" / "breeze-dark" / "index.theme").write_text("[Icon Theme]\nName=Breeze Dark\n", encoding="utf-8")
+    (data_dir / "plasma" / "look-and-feel" / "org.kde.breezedark.desktop" / "contents" / "splash").mkdir(parents=True)
+
+    assert list_plasma_styles([data_dir]) == ["klassy-dark"]
+    assert list_cursor_themes([data_dir]) == ["Bibata-Modern-Classic"]
+    assert list_icon_themes([data_dir]) == ["breeze-dark"]
+    assert list_splash_screens([data_dir]) == ["None", "org.kde.breezedark.desktop"]
+
+    state_file = tmp_path / "state.json"
+    save_state(KameleonState(source="preset", preset="catppuccin-mocha", mode="dark"), state_file)
+
+    cfg = Config(
+        enable_style_switcher=True,
+        dark_application_style="Klassy",
+        light_application_style="Breeze",
+        dark_plasma_style="klassy-dark",
+        light_plasma_style="breeze-light",
+        dark_cursor_theme="Bibata-Modern-Classic",
+        light_cursor_theme="breeze_cursors",
+        dark_icon_theme="breeze-dark",
+        light_icon_theme="breeze",
+        dark_splash_screen="org.kde.breezedark.desktop",
+        light_splash_screen="None",
+    )
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    def fake_which(name: str) -> str | None:
+        if name in {"plasma-apply-desktoptheme", "plasma-apply-cursortheme", "kwriteconfig6", "dbus-send", "gdbus"}:
+            return f"/usr/bin/{name}"
+        return None
+
+    with (
+        patch("kameleon.styles.shutil.which", side_effect=fake_which),
+        patch("kameleon.styles.subprocess.run", side_effect=fake_run),
+    ):
+        _, state, results = apply_mode("toggle", config=cfg, state_path=state_file, targets=[])
+        assert state.mode == "light"
+        assert ["/usr/bin/plasma-apply-desktoptheme", "breeze-light"] in calls
+        assert ["/usr/bin/plasma-apply-cursortheme", "breeze_cursors"] in calls
+        assert [
+            "/usr/bin/kwriteconfig6",
+            "--file",
+            "kdeglobals",
+            "--group",
+            "KDE",
+            "--key",
+            "widgetStyle",
+            "Breeze",
+        ] in calls
+        assert [
+            "/usr/bin/kwriteconfig6",
+            "--file",
+            "kdeglobals",
+            "--group",
+            "Icons",
+            "--key",
+            "Theme",
+            "breeze",
+        ] in calls
+        assert [
+            "/usr/bin/kwriteconfig6",
+            "--file",
+            "ksplashrc",
+            "--group",
+            "KSplash",
+            "--key",
+            "Engine",
+            "none",
+        ] in calls
+        assert any(r.name == "plasma-style" and r.applied for r in results)
+
+        # disabling style switcher leaves user settings untouched
+        calls.clear()
+        disabled_cfg = cfg.model_copy(update={"enable_style_switcher": False})
+        assert apply_mode_styles("dark", disabled_cfg) == []
+        apply_mode("dark", config=disabled_cfg, state_path=state_file, targets=[])
+        assert calls == []

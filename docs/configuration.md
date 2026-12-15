@@ -40,6 +40,17 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `enable_wallpaper_switcher` | `bool` | `true` | Automatically switch the KDE Plasma desktop wallpaper when toggling between light and dark mode. |
 | `dark_wallpaper` | `string \| null` | `null` | Wallpaper image path applied when switching to dark mode. |
 | `light_wallpaper` | `string \| null` | `null` | Wallpaper image path applied when switching to light mode. |
+| `enable_style_switcher` | `bool` | `true` | Automatically switch KDE styles (application, Plasma, cursor, icons, splash) when toggling between light and dark mode. Disable to keep whatever is already set in System Settings. |
+| `dark_application_style` | `string \| null` | `null` | Qt application widget style applied in dark mode (e.g. `Breeze`, `Klassy`, `kvantum`). |
+| `light_application_style` | `string \| null` | `null` | Qt application widget style applied in light mode. |
+| `dark_plasma_style` | `string \| null` | `null` | Plasma desktoptheme ID applied in dark mode (e.g. `breeze-dark`, `klassy-dark`). |
+| `light_plasma_style` | `string \| null` | `null` | Plasma desktoptheme ID applied in light mode. |
+| `dark_cursor_theme` | `string \| null` | `null` | Cursor theme applied in dark mode. |
+| `light_cursor_theme` | `string \| null` | `null` | Cursor theme applied in light mode. |
+| `dark_icon_theme` | `string \| null` | `null` | Icon theme applied in dark mode. |
+| `light_icon_theme` | `string \| null` | `null` | Icon theme applied in light mode. |
+| `dark_splash_screen` | `string \| null` | `null` | Splash screen theme ID applied in dark mode (or `None`). |
+| `light_splash_screen` | `string \| null` | `null` | Splash screen theme ID applied in light mode (or `None`). |
 | `emacs_theme_path` | `string \| null` | `null` | Custom output path for `kameleon-theme.el`. |
 | `vesktop_theme_path` | `string \| null` | `null` | Custom output path for `kameleon.theme.css`. |
 | `fluxer_theme_path` | `string \| null` | `null` | Custom output path for Fluxer's `kameleon.css`. |

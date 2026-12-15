@@ -187,6 +187,17 @@ class Config(BaseModel):
     enable_wallpaper_switcher: bool = True
     dark_wallpaper: str | None = None
     light_wallpaper: str | None = None
+    enable_style_switcher: bool = True
+    dark_application_style: str | None = None
+    light_application_style: str | None = None
+    dark_plasma_style: str | None = None
+    light_plasma_style: str | None = None
+    dark_cursor_theme: str | None = None
+    light_cursor_theme: str | None = None
+    dark_icon_theme: str | None = None
+    light_icon_theme: str | None = None
+    dark_splash_screen: str | None = None
+    light_splash_screen: str | None = None
     emacs_theme_path: str | None = None
     vesktop_theme_path: str | None = None
     fluxer_theme_path: str | None = None
