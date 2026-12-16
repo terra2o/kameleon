@@ -1,0 +1,251 @@
+/* kameleon Firefox content theme ({{ palette.name }} / {{ mode }} / {{ variant }}) */
+/* themes Nova internal about:* pages (preferences, firefoxview, addons, newtab, privatebrowsing, etc.) */
+
+{% set radius = "4px" if variant == "oxygen" else "5px" -%}
+{% set radius_sm = "3px" if variant == "oxygen" else "4px" -%}
+
+@-moz-document url-prefix("about:") {
+  :root,
+  :host,
+  body {
+    color-scheme: {{ mode }} !important;
+
+    /* Firefox 162 Nova design-system tokens (inherited by moz-card, moz-page-nav, moz-toggle, moz-box, etc.) */
+    --background-color-canvas: var(--kam-bg) !important;
+    --background-color-box: var(--kam-surface-container) !important;
+    --background-color-box-info: var(--kam-surface-high) !important;
+    --background-color-list-item-hover: var(--kam-primary-18) !important;
+
+    --text-color: var(--kam-fg) !important;
+    --text-color-deemphasized: var(--kam-on-surface-muted) !important;
+    --text-color-error: var(--kam-error) !important;
+    --icon-color: var(--kam-on-surface) !important;
+
+    --color-accent-primary: var(--kam-primary) !important;
+    --color-accent-primary-hover: var(--kam-primary) !important;
+    --color-accent-primary-active: var(--kam-primary) !important;
+    --focus-outline-color: var(--kam-primary) !important;
+    --link-color: var(--kam-primary) !important;
+    --link-color-hover: var(--kam-primary) !important;
+    --link-color-active: var(--kam-primary) !important;
+    --link-color-visited: var(--kam-tertiary) !important;
+
+    --border-color: var(--kam-border) !important;
+    --border-color-card: var(--kam-border) !important;
+    --border-color-deemphasized: var(--kam-border) !important;
+    --border-color-interactive: var(--kam-border-strong) !important;
+    --border-color-interactive-hover: var(--kam-primary) !important;
+    --border-color-interactive-active: var(--kam-primary) !important;
+    --border-color-selected: var(--kam-primary) !important;
+
+    /* neutralize Nova 24px pills on internal pages */
+    --border-radius-xsmall: 2px !important;
+    --border-radius-small: {{ radius_sm }} !important;
+    --border-radius-medium: {{ radius }} !important;
+    --border-radius-large: {{ radius }} !important;
+    --border-radius-xlarge: {{ radius }} !important;
+    --button-border-radius: {{ radius }} !important;
+    --card-border-radius: {{ radius }} !important;
+    --card-border-radius-compact: {{ radius }} !important;
+    --box-border-radius: {{ radius }} !important;
+    --input-border-radius: {{ radius }} !important;
+    --input-search-border-radius: {{ radius }} !important;
+    --popup-border-radius: {{ radius }} !important;
+    --panel-border-radius: {{ radius }} !important;
+    --dialog-border-radius: {{ radius }} !important;
+
+    /* cards & grouped setting boxes (Nova about:preferences / about:addons) */
+    --card-background-color: var(--kam-surface-container) !important;
+    --card-border-color: var(--kam-border) !important;
+    --box-border-color: var(--kam-border) !important;
+    --box-button-background-color: transparent !important;
+    --box-button-background-color-hover: var(--kam-primary-18) !important;
+    --box-button-background-color-active: var(--kam-primary-28) !important;
+    --box-button-text-color: var(--kam-on-surface) !important;
+
+    /* Nova left navigation rail (moz-page-nav in about:preferences & about:firefoxview) */
+    --page-nav-button-border-radius: {{ radius }} !important;
+    --page-nav-button-border-radius-focused: {{ radius }} !important;
+    --page-nav-button-background-color: transparent !important;
+    --page-nav-button-background-color-hover: var(--kam-primary-18) !important;
+    --page-nav-button-background-color-active: var(--kam-primary-28) !important;
+    --page-nav-button-background-color-selected: var(--kam-primary) !important;
+    --page-nav-button-text-color: var(--kam-on-surface) !important;
+    --page-nav-button-text-color-hover: var(--kam-on-surface) !important;
+    --page-nav-button-text-color-active: var(--kam-on-surface) !important;
+    --page-nav-button-text-color-selected: var(--kam-on-primary) !important;
+    --page-nav-hr-background-color: var(--kam-border) !important;
+
+    /* buttons & toggles (moz-button / moz-toggle) */
+    --button-background-color: var(--kam-surface-high) !important;
+    --button-background-color-ghost: transparent !important;
+    --button-background-color-ghost-hover: var(--kam-primary-18) !important;
+    --button-background-color-ghost-active: var(--kam-primary-28) !important;
+    --button-background-color-hover: var(--kam-primary-18) !important;
+    --button-background-color-active: var(--kam-primary-28) !important;
+    --button-background-color-muted: var(--kam-surface-high) !important;
+    --button-background-color-muted-hover: var(--kam-primary-18) !important;
+    --button-background-color-muted-active: var(--kam-primary-28) !important;
+    --button-background-color-primary: var(--kam-primary) !important;
+    --button-background-color-primary-hover: var(--kam-primary) !important;
+    --button-background-color-primary-active: var(--kam-primary) !important;
+    --button-border-color: var(--kam-border-strong) !important;
+    --button-border-color-hover: var(--kam-primary) !important;
+    --button-border-color-active: var(--kam-primary) !important;
+    --button-text-color: var(--kam-on-surface) !important;
+    --button-text-color-primary: var(--kam-on-primary) !important;
+
+    --toggle-background-color: var(--kam-surface-lowest) !important;
+    --toggle-background-color-hover: var(--kam-primary-12) !important;
+    --toggle-background-color-pressed: var(--kam-primary) !important;
+    --toggle-background-color-pressed-hover: var(--kam-primary) !important;
+    --toggle-border-color: var(--kam-border-strong) !important;
+    --toggle-dot-background-color: var(--kam-on-surface-muted) !important;
+    --toggle-dot-background-color-on-pressed: var(--kam-on-primary) !important;
+
+    /* inputs & popups */
+    --input-background-color: var(--kam-surface-lowest) !important;
+    --input-border-color: var(--kam-border-strong) !important;
+    --input-text-color: var(--kam-on-surface) !important;
+    --popup-background-color: var(--kam-surface-container) !important;
+    --popup-border-color: var(--kam-border-strong) !important;
+    --panel-background-color: var(--kam-surface-container) !important;
+    --panel-border-color: var(--kam-border-strong) !important;
+    --panel-text-color: var(--kam-on-surface) !important;
+    --dialog-background-color: var(--kam-surface-container) !important;
+    --dialog-border-color: var(--kam-border-strong) !important;
+
+    /* legacy in-content fallbacks (about:config, about:support, dialogs) */
+    --in-content-page-background: var(--kam-bg) !important;
+    --in-content-page-color: var(--kam-fg) !important;
+    --in-content-box-background: var(--kam-surface-container) !important;
+    --in-content-box-border-color: var(--kam-border) !important;
+    --in-content-box-border-radius: {{ radius }} !important;
+    --in-content-button-background: var(--kam-surface-high) !important;
+    --in-content-button-background-hover: var(--kam-primary-18) !important;
+    --in-content-button-background-active: var(--kam-primary-28) !important;
+    --in-content-primary-button-background: var(--kam-primary) !important;
+    --in-content-primary-button-text-color: var(--kam-on-primary) !important;
+    --in-content-table-background: var(--kam-surface-container) !important;
+    --in-content-table-border-color: var(--kam-border) !important;
+    --in-content-table-header-background: var(--kam-surface-high) !important;
+    --in-content-table-header-color: var(--kam-on-surface) !important;
+    --table-row-background-color-alternate: var(--kam-surface-low) !important;
+
+    /* Firefox View (about:firefoxview) tokens */
+    --fxview-background-color: var(--kam-bg) !important;
+    --fxview-background-color-secondary: var(--kam-surface-container) !important;
+    --fxview-text-primary-color: var(--kam-fg) !important;
+    --fxview-text-secondary-color: var(--kam-on-surface-muted) !important;
+    --fxview-text-color-hover: var(--kam-on-surface) !important;
+    --fxview-element-background-hover: var(--kam-primary-18) !important;
+    --fxview-element-background-active: var(--kam-primary-28) !important;
+    --fxview-primary-action-background: var(--kam-primary) !important;
+    --fxview-border: var(--kam-border) !important;
+    --fxview-indicator-stroke-color-hover: var(--kam-primary) !important;
+
+    /* New Tab / Home / Private Browsing tokens */
+    --newtab-background-color: var(--kam-bg) !important;
+    --newtab-background-color-secondary: var(--kam-surface-container) !important;
+    --newtab-text-primary-color: var(--kam-fg) !important;
+    --newtab-text-secondary-color: var(--kam-on-surface-muted) !important;
+    --newtab-primary-action-background: var(--kam-primary) !important;
+    --newtab-primary-action-background-dimmed: var(--kam-primary-28) !important;
+    --newtab-primary-element-text-color: var(--kam-on-primary) !important;
+    --newtab-element-hover-color: var(--kam-primary-18) !important;
+    --newtab-element-active-color: var(--kam-primary-28) !important;
+    --newtab-border-color: var(--kam-border) !important;
+    --newtab-background-card: var(--kam-surface-container) !important;
+  }
+
+  body {
+    background-color: var(--kam-bg) !important;
+    color: var(--kam-fg) !important;
+  }
+
+  /* override shadow-DOM :host Nova pill tokens directly on custom element hosts */
+  moz-page-nav,
+  moz-page-nav-button,
+  moz-button,
+  moz-input-search,
+  moz-select,
+  moz-box-button,
+  moz-box-link {
+    --border-radius-circle: {{ radius }} !important;
+    --border-radius-xlarge: {{ radius }} !important;
+    --button-border-radius: {{ radius }} !important;
+    --input-border-radius: {{ radius }} !important;
+    --input-search-border-radius: {{ radius }} !important;
+    --page-nav-button-border-radius: {{ radius }} !important;
+    --page-nav-button-border-radius-focused: {{ radius }} !important;
+    --page-nav-button-background-color: transparent !important;
+    --page-nav-button-background-color-hover: var(--kam-primary-18) !important;
+    --page-nav-button-background-color-active: var(--kam-primary-28) !important;
+    --page-nav-button-background-color-selected: var(--kam-primary) !important;
+    --page-nav-button-text-color: var(--kam-on-surface) !important;
+    --page-nav-button-text-color-selected: var(--kam-on-primary) !important;
+  }
+
+  {% if variant == "oxygen" -%}
+  body {
+    background-image:
+      radial-gradient(ellipse 70% 55% at 50% 0%, var(--kam-oxy-radial) 0%, transparent 75%),
+      linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-bg) 42%) !important;
+    background-attachment: fixed !important;
+  }
+
+  #search-container {
+    background-color: transparent !important;
+  }
+
+  .card-container,
+  .top-site-outer .tile,
+  .card-outer,
+  .addon.card,
+  panel-list {
+    background-color: var(--kam-oxy-slab-bottom) !important;
+    background-image: linear-gradient(180deg, var(--kam-oxy-slab-top) 0%, var(--kam-oxy-slab-bottom) 100%) !important;
+    border: 1px solid var(--kam-border-strong) !important;
+    border-radius: 4px !important;
+    box-shadow:
+      inset 0 1px 0 var(--kam-oxy-specular-soft),
+      0 2px 6px var(--kam-shadow-soft) !important;
+  }
+
+  .search-wrapper .search-handoff-button,
+  .search-wrapper input,
+  #searchInput {
+    background-color: var(--kam-surface-lowest) !important;
+    border: 1px solid var(--kam-border-strong) !important;
+    border-radius: 4px !important;
+    box-shadow:
+      inset 0 1px 2px var(--kam-oxy-hole-shadow),
+      0 1px 0 var(--kam-oxy-hole-rim) !important;
+    color: var(--kam-on-surface) !important;
+  }
+  {% else -%}
+  #search-container {
+    background-color: var(--kam-bg) !important;
+  }
+
+  .card-container,
+  .top-site-outer .tile,
+  .card-outer,
+  .addon.card {
+    background-color: var(--kam-surface-container) !important;
+    border: 1px solid var(--kam-border) !important;
+    border-radius: 5px !important;
+    box-shadow: none !important;
+  }
+
+  .search-wrapper .search-handoff-button,
+  .search-wrapper input,
+  #searchInput {
+    background-color: var(--kam-surface-lowest) !important;
+    border: 1px solid var(--kam-border) !important;
+    border-radius: 5px !important;
+    box-shadow: none !important;
+    color: var(--kam-on-surface) !important;
+  }
+  {% endif -%}
+}

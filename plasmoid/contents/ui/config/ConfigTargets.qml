@@ -13,12 +13,16 @@ KCM.SimpleKCM {
     property bool _loading: true
     property string _errorText: ""
 
+    property var _firefoxThemeValues: ["auto", "breeze", "oxygen"]
+
     function saveConfig() {
         backend.saveConfig({
             enable_plasma: enablePlasma.checked,
             enable_flatpak_kde: enableFlatpakKde.checked,
             enable_gtk4: enableGtk4.checked,
             enable_pywalfox: enablePywalfox.checked,
+            enable_firefox_chrome: enableFirefoxChrome.checked,
+            firefox_chrome_theme: page._firefoxThemeValues[firefoxChromeTheme.currentIndex] || "auto",
             enable_vesktop: enableVesktop.checked,
             enable_fluxer: enableFluxer.checked,
             enable_emacs: enableEmacs.checked,
@@ -46,6 +50,9 @@ KCM.SimpleKCM {
             enableFlatpakKde.checked = cfg.enable_flatpak_kde !== false;
             enableGtk4.checked = cfg.enable_gtk4 !== false;
             enablePywalfox.checked = cfg.enable_pywalfox !== false;
+            enableFirefoxChrome.checked = cfg.enable_firefox_chrome === true;
+            var ffIdx = page._firefoxThemeValues.indexOf(cfg.firefox_chrome_theme || "auto");
+            firefoxChromeTheme.currentIndex = ffIdx >= 0 ? ffIdx : 0;
             enableVesktop.checked = cfg.enable_vesktop !== false;
             enableFluxer.checked = cfg.enable_fluxer !== false;
             enableEmacs.checked = cfg.enable_emacs !== false;
@@ -103,6 +110,27 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: i18n("Browser & Chat:")
             text: i18n("Firefox (Pywalfox)")
             onToggled: page._markDirty()
+        }
+
+        RowLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.CheckBox {
+                id: enableFirefoxChrome
+                text: i18n("Firefox (userChrome theme)")
+                onToggled: page._markDirty()
+            }
+
+            QQC2.ComboBox {
+                id: firefoxChromeTheme
+                enabled: enableFirefoxChrome.checked
+                model: [
+                    i18n("Auto (follow KDE style)"),
+                    i18n("Breeze"),
+                    i18n("Oxygen")
+                ]
+                onActivated: page._markDirty()
+            }
         }
 
         QQC2.CheckBox {

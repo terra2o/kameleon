@@ -145,6 +145,21 @@ If `pywalfox` is not found in `PATH`, `kameleon` still writes `~/.cache/wal/colo
 
 ---
 
+## Firefox Chrome (`userChrome.css` / Breeze & Oxygen)
+
+- **Config toggles**: `enable_firefox_chrome` (default: `false`), `firefox_chrome_theme` (`"auto"`, `"breeze"`, or `"oxygen"`, default: `"auto"`)
+- **Path override**: `firefox_profile_dir` (auto-discovers active profiles from `~/.mozilla/firefox/profiles.ini`, `$XDG_CONFIG_HOME/mozilla/firefox/profiles.ini`, and Flatpak `org.mozilla.firefox` when unset)
+- **Output files** (inside each active Firefox profile):
+  - `chrome/kameleon/colors.css`: Material + ANSI palette tokens for dark and light modes
+  - `chrome/kameleon/chrome.css`: Breeze or Oxygen `userChrome.css` rules (with full Firefox 157-162+ Nova token overrides)
+  - `chrome/kameleon/content.css`: scoped `about:home`, `about:newtab`, `about:blank`, and `about:privatebrowsing` styling
+  - `chrome/userChrome.css`, `chrome/userContent.css`, and `user.js`: updated non-destructively via marked `kameleon:start` / `kameleon:end` blocks (enabling `toolkit.legacyUserProfileCustomizations.stylesheets`)
+- **Live reload**: Takes effect the next time Firefox is restarted.
+- **Coexistence with Pywalfox**: `enable_pywalfox` and `enable_firefox_chrome` are independent. You can use either one or both together, and `./install.sh` prompts you to choose during installation.
+- **Auto mode (`"auto"`)**: Follows your active KDE application widget style (`dark_application_style` / `light_application_style`, falling back to `kdeglobals` `[KDE] widgetStyle`). Any Oxygen style selects the Oxygen chrome; everything else defaults to Breeze.
+
+---
+
 ## Emacs / Doom Emacs
 
 - **Config toggle**: `enable_emacs` (default: `true`)

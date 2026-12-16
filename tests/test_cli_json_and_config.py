@@ -448,3 +448,43 @@ def test_config_show_meta_and_set_json_styles(tmp_path: Path, monkeypatch) -> No
     assert set_res.exit_code == 0, set_res.output
     assert json.loads(set_res.output)["light_plasma_style"] == "breeze-light"
     assert ["/usr/bin/plasma-apply-desktoptheme", "breeze-light"] in calls
+
+
+def test_config_set_json_firefox_chrome_validation(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    save_state(KameleonState(mode="dark"))
+    monkeypatch.setattr("kameleon.cli._notify_daemon_reload", lambda: None)
+
+    reapplied: list[str] = []
+    monkeypatch.setattr(
+        "kameleon.cli.reapply_current_theme",
+        lambda cfg: reapplied.append(cfg.firefox_chrome_theme),
+    )
+
+    ok_res = runner.invoke(
+        app,
+        [
+            "config",
+            "set",
+            "--json",
+            json.dumps(
+                {
+                    "enable_pywalfox": False,
+                    "enable_firefox_chrome": True,
+                    "firefox_chrome_theme": "oxygen",
+                }
+            ),
+        ],
+    )
+    assert ok_res.exit_code == 0, ok_res.output
+    parsed = json.loads(ok_res.output)
+    assert parsed["enable_pywalfox"] is False
+    assert parsed["enable_firefox_chrome"] is True
+    assert parsed["firefox_chrome_theme"] == "oxygen"
+    assert reapplied == ["oxygen"]
+
+    bad_res = runner.invoke(
+        app,
+        ["config", "set", "--json", json.dumps({"firefox_chrome_theme": "invalid-theme"})],
+    )
+    assert bad_res.exit_code != 0

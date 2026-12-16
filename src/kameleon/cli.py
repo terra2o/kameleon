@@ -517,7 +517,12 @@ def config_set(
 
     active_mult_key = "dark_color_multiplier" if active_mode == "dark" else "light_color_multiplier"
     active_mult_changed = getattr(old_cfg, active_mult_key) != getattr(validated, active_mult_key)
-    if old_cfg.more_contrast != validated.more_contrast or active_mult_changed:
+    firefox_chrome_changed = validated.enable_firefox_chrome and (
+        old_cfg.enable_firefox_chrome != validated.enable_firefox_chrome
+        or old_cfg.firefox_chrome_theme != validated.firefox_chrome_theme
+        or old_cfg.firefox_profile_dir != validated.firefox_profile_dir
+    )
+    if old_cfg.more_contrast != validated.more_contrast or active_mult_changed or firefox_chrome_changed:
         try:
             reapply_current_theme(validated)
         except (FileNotFoundError, MatugenError) as exc:

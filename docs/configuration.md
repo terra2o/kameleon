@@ -28,6 +28,8 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `enable_flatpak_kde` | `bool` | `true` | Sync `kdeglobals` and broadcast reload signals for Flatpak KDE/Qt apps. |
 | `enable_gtk4` | `bool` | `true` | Enable the GTK4 target and `gsettings` color-scheme sync. |
 | `enable_pywalfox` | `bool` | `true` | Enable the Firefox (`pywalfox`) target. |
+| `enable_firefox_chrome` | `bool` | `false` | Enable the Firefox `userChrome.css` / `userContent.css` target (Breeze & Oxygen themes). |
+| `firefox_chrome_theme` | `string` | `"auto"` | Firefox chrome style: `"auto"` (follows KDE `widgetStyle`), `"breeze"`, or `"oxygen"`. |
 | `enable_emacs` | `bool` | `true` | Enable the Emacs / Doom Emacs target. |
 | `enable_vesktop` | `bool` | `true` | Enable the Vesktop target. |
 | `enable_fluxer` | `bool` | `true` | Enable the Fluxer target. |
@@ -61,6 +63,7 @@ All fields are optional; missing fields fall back to their defaults. If `config.
 | `godot_config_dir` | `string \| null` | `null` | Custom Godot config directory (defaults to `~/.config/godot` or Flatpak path). |
 | `aseprite_theme_dir` | `string \| null` | `null` | Custom output directory for Aseprite's `kameleon` theme extension. |
 | `aseprite_base_theme_dir` | `string \| null` | `null` | Custom path to Aseprite's `data/extensions/aseprite-theme` directory for `sheet.png` recoloring. |
+| `firefox_profile_dir` | `string \| null` | `null` | Custom Firefox profile directory override (defaults to `profiles.ini` auto-discovery). |
 | `templates_dir` | `string \| null` | `null` | Custom directory for Jinja2 template overrides (defaults to `~/.config/kameleon/templates`). |
 
 ### Example `config.json`
@@ -74,6 +77,8 @@ All fields are optional; missing fields fall back to their defaults. If `config.
   "enable_flatpak_kde": true,
   "enable_gtk4": true,
   "enable_pywalfox": true,
+  "enable_firefox_chrome": false,
+  "firefox_chrome_theme": "auto",
   "enable_emacs": true,
   "enable_vesktop": true,
   "enable_fluxer": true,
@@ -89,7 +94,8 @@ All fields are optional; missing fields fall back to their defaults. If `config.
   "kate_theme_path": null,
   "godot_config_dir": null,
   "aseprite_theme_dir": null,
-  "aseprite_base_theme_dir": null
+  "aseprite_base_theme_dir": null,
+  "firefox_profile_dir": null
 }
 ```
 
@@ -199,6 +205,10 @@ To customize the generated theme for any target, place a file with the same file
 | KDE Plasma 6 | `plasma.colors.j2` |
 | GTK4 | `gtk4.css.j2` |
 | Firefox (`pywalfox`) | `pywal.json.j2` |
+| Firefox Chrome (colors) | `firefox-colors.css.j2` |
+| Firefox Chrome (Breeze) | `firefox-breeze.css.j2` |
+| Firefox Chrome (Oxygen) | `firefox-oxygen.css.j2` |
+| Firefox Chrome (`userContent.css`) | `firefox-content.css.j2` |
 | Emacs / Doom Emacs | `emacs-theme.el.j2` |
 | Vesktop | `vesktop.theme.css.j2` |
 | Fluxer | `fluxer.theme.css.j2` |

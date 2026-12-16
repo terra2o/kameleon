@@ -22,6 +22,7 @@ from kameleon.sources.presets import get_paired_preset, get_preset
 from kameleon.targets.aseprite import AsepriteTarget
 from kameleon.targets.base import Target, TargetResult
 from kameleon.targets.emacs import EmacsTarget
+from kameleon.targets.firefox_chrome import FirefoxChromeTarget
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget
 from kameleon.targets.fluxer import FluxerTarget
 from kameleon.targets.ghostty import GhosttyTarget
@@ -45,6 +46,15 @@ def default_targets(config: Config) -> list[Target]:
         targets.append(Gtk4Target())
     if config.enable_pywalfox:
         targets.append(PywalfoxTarget())
+    if config.enable_firefox_chrome:
+        firefox_profile = Path(config.firefox_profile_dir) if config.firefox_profile_dir else None
+        targets.append(
+            FirefoxChromeTarget(
+                theme=config.firefox_chrome_theme,
+                profile_dir=firefox_profile,
+                config=config,
+            )
+        )
     if config.enable_emacs:
         emacs_path = Path(config.emacs_theme_path) if config.emacs_theme_path else None
         targets.append(EmacsTarget(theme_path=emacs_path))
@@ -382,6 +392,23 @@ def set_mode_styles(
     if changed_kinds and cfg.enable_style_switcher and load_state(state_path).mode == mode:
         results = apply_mode_styles(mode, cfg, kinds=changed_kinds)
         _merge_flatpak_result(results, sync_flatpak_kde_for_styles(cfg, results))
+        if (
+            "application" in changed_kinds
+            and cfg.enable_firefox_chrome
+            and cfg.firefox_chrome_theme == "auto"
+        ):
+            firefox_profile = Path(cfg.firefox_profile_dir) if cfg.firefox_profile_dir else None
+            ff_target = FirefoxChromeTarget(
+                theme=cfg.firefox_chrome_theme,
+                profile_dir=firefox_profile,
+                config=cfg,
+            )
+            _, _, ff_results = reapply_current_theme(
+                config=cfg,
+                state_path=state_path,
+                targets=[ff_target],
+            )
+            results.extend(ff_results)
     return cfg, results
 
 

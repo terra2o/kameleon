@@ -1,0 +1,440 @@
+/* kameleon Oxygen chrome for Firefox ({{ palette.name }} / {{ mode }}) */
+/* aligns Firefox (including Firefox 157-162+ Nova) with KDE Plasma Oxygen kstyle */
+
+:root,
+:root[lwtheme],
+:root:not([lwtheme]) {
+  color-scheme: {{ mode }} !important;
+  /* neutralize Nova pill radii and match Oxygen's 3-4px bevel geometry */
+  --border-radius-xsmall: 2px !important;
+  --border-radius-small: 3px !important;
+  --border-radius-medium: 4px !important;
+  --border-radius-large: 5px !important;
+  --border-radius-xlarge: 5px !important;
+
+  --button-border-radius: 4px !important;
+  --toolbarbutton-border-radius: 4px !important;
+  --tab-border-radius: 4px !important;
+  --urlbar-border-radius: 4px !important;
+  --urlbarview-border-radius: 4px !important;
+  --popup-border-radius: 4px !important;
+  --panel-border-radius: 4px !important;
+  --panel-menuitem-border-radius: 3px !important;
+  --input-border-radius: 4px !important;
+  --input-search-border-radius: 4px !important;
+
+  /* neutralize Nova purple-orange gradients in favor of Oxygen's radial+vertical shading */
+  --toolbox-background-color: var(--kam-oxy-mid) !important;
+  --toolbox-background-color-inactive: var(--kam-surface-dim) !important;
+  --toolbox-background-gradient: none !important;
+  --toolbox-background-image: none !important;
+  --toolbox-text-color: var(--kam-on-surface) !important;
+  --toolbox-text-color-current: var(--kam-on-surface) !important;
+  --toolbox-text-color-inactive: var(--kam-on-surface-muted) !important;
+
+  --lwt-accent-color: var(--kam-oxy-mid) !important;
+  --lwt-accent-color-inactive: var(--kam-surface-dim) !important;
+  --lwt-text-color: var(--kam-on-surface) !important;
+
+  --toolbar-background-color: transparent !important;
+  --toolbar-bgcolor: var(--kam-oxy-mid) !important;
+  --toolbar-color: var(--kam-on-surface) !important;
+  --toolbar-text-color: var(--kam-on-surface) !important;
+  --chrome-content-separator-color: var(--kam-border-strong) !important;
+  --tabs-navbar-separator-color: transparent !important;
+  --tabs-navbar-separator-style: none !important;
+
+  --tab-background-color: transparent !important;
+  --tab-background-color-hover: var(--kam-primary-18) !important;
+  --tab-background-color-selected: var(--kam-oxy-slab-top) !important;
+  --tab-border-color: transparent !important;
+  --tab-border-color-hover: var(--kam-primary-45) !important;
+  --tab-border-color-selected: var(--kam-border-strong) !important;
+  --tab-border-color-accent: transparent !important;
+  --tab-border-color-selected-leading: transparent !important;
+  --tab-border-color-selected-trailing: transparent !important;
+  --tab-box-shadow-selected: none !important;
+  --tab-text-color: var(--kam-on-surface-muted) !important;
+  --tab-text-color-hover: var(--kam-on-surface) !important;
+  --tab-text-color-selected: var(--kam-on-surface) !important;
+  --tab-icon-fill-loading: var(--kam-primary) !important;
+  --tab-attention-dot-color: var(--kam-primary) !important;
+  --tab-margin-block: 3px !important;
+  --tab-margin-block-vertical: 2px !important;
+
+  --toolbar-field-background-color: var(--kam-surface-lowest) !important;
+  --toolbar-field-background-color-focus: var(--kam-surface-lowest) !important;
+  --toolbar-field-focus-background-color: var(--kam-surface-lowest) !important;
+  --toolbar-field-border-color: var(--kam-border-strong) !important;
+  --toolbar-field-border-color-focus: var(--kam-primary) !important;
+  --toolbar-field-focus-border-color: var(--kam-primary) !important;
+  --toolbar-field-color: var(--kam-on-surface) !important;
+  --toolbar-field-focus-color: var(--kam-on-surface) !important;
+  --toolbar-field-text-color: var(--kam-on-surface) !important;
+  --toolbar-field-text-color-focus: var(--kam-on-surface) !important;
+
+  --urlbar-background-color: var(--kam-surface-lowest) !important;
+  --urlbar-background-color-focus: var(--kam-surface-lowest) !important;
+  --urlbar-box-background-color: var(--kam-surface-container) !important;
+  --urlbar-box-background-color-hover: var(--kam-primary-18) !important;
+  --urlbar-box-background-color-active: var(--kam-primary-28) !important;
+  --urlbar-box-background-color-focus: var(--kam-surface-container) !important;
+  --urlbar-box-text-color: var(--kam-on-surface) !important;
+  --urlbarview-background-color-hover: var(--kam-primary-12) !important;
+  --urlbarview-background-color-selected: var(--kam-primary) !important;
+  --urlbarview-text-color-hover: var(--kam-on-surface) !important;
+  --urlbarview-text-color-selected: var(--kam-on-primary) !important;
+  --urlbarview-text-color-action: var(--kam-primary) !important;
+  --urlbarview-text-color-secondary: var(--kam-on-surface-muted) !important;
+  --urlbarview-separator-color: var(--kam-border) !important;
+
+  --toolbarbutton-hover-background: var(--kam-primary-18) !important;
+  --toolbarbutton-active-background: var(--kam-primary-28) !important;
+  --toolbarbutton-background-color-hover: var(--kam-primary-18) !important;
+  --toolbarbutton-background-color-active: var(--kam-primary-28) !important;
+  --toolbarbutton-icon-fill: var(--kam-on-surface) !important;
+  --toolbarbutton-icon-fill-attention: var(--kam-primary) !important;
+  --toolbarbutton-outline-color: transparent !important;
+  --toolbarbutton-outline-color-hover: var(--kam-primary-60) !important;
+  --toolbarbutton-outline-color-active: var(--kam-primary) !important;
+
+  --color-accent-primary: var(--kam-primary) !important;
+  --color-accent-primary-hover: var(--kam-primary) !important;
+  --color-accent-primary-active: var(--kam-primary) !important;
+  --focus-outline-color: var(--kam-primary) !important;
+  --link-color: var(--kam-primary) !important;
+  --text-color: var(--kam-on-surface) !important;
+  --background-color-box: var(--kam-oxy-mid) !important;
+
+  --arrowpanel-background: var(--kam-oxy-mid) !important;
+  --arrowpanel-border-color: var(--kam-border-strong) !important;
+  --arrowpanel-color: var(--kam-on-surface) !important;
+  --panel-background-color: var(--kam-oxy-mid) !important;
+  --panel-border-color: var(--kam-border-strong) !important;
+  --panel-text-color: var(--kam-on-surface) !important;
+  --popup-background-color: var(--kam-oxy-mid) !important;
+  --popup-border-color: var(--kam-border-strong) !important;
+  --dialog-background-color: var(--kam-oxy-mid) !important;
+  --dialog-border-color: var(--kam-border-strong) !important;
+
+  --sidebar-background-color: var(--kam-oxy-mid) !important;
+  --sidebar-border-color: var(--kam-border-strong) !important;
+  --sidebar-text-color: var(--kam-on-surface) !important;
+}
+
+/* Oxygen window background: top-center radial spotlight over vertical gradient */
+#navigator-toolbox {
+  background-color: var(--kam-oxy-mid) !important;
+  background-image:
+    radial-gradient(ellipse 65% 95% at 50% 0%, var(--kam-oxy-radial) 0%, var(--kam-oxy-radial-mid) 55%, transparent 100%),
+    linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-oxy-mid) 52%, var(--kam-oxy-bottom) 100%) !important;
+  border-bottom: 1px solid var(--kam-border-strong) !important;
+  box-shadow: inset 0 1px 0 var(--kam-oxy-specular-soft) !important;
+  color: var(--kam-on-surface) !important;
+}
+
+#navigator-toolbox:-moz-window-inactive {
+  background-color: var(--kam-surface-dim) !important;
+  background-image: linear-gradient(180deg, var(--kam-surface-low) 0%, var(--kam-surface-dim) 100%) !important;
+  color: var(--kam-on-surface-muted) !important;
+}
+
+#TabsToolbar,
+#toolbar-menubar,
+#nav-bar,
+#PersonalToolbar {
+  background-color: transparent !important;
+  background-image: none !important;
+  color: var(--kam-on-surface) !important;
+  box-shadow: none !important;
+}
+
+#nav-bar {
+  border-top: 1px solid var(--kam-oxy-specular-soft) !important;
+}
+
+/* Oxygen raised glossy tab slabs */
+.tab-background {
+  border-radius: 4px 4px 0 0 !important;
+  border: 1px solid transparent !important;
+  background-image: none !important;
+  outline: none !important;
+  margin-block-end: 0 !important;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+.tabbrowser-tab:not([selected]):hover > .tab-stack > .tab-background {
+  background-image: linear-gradient(180deg, var(--kam-oxy-slab-hover-top) 0%, var(--kam-oxy-slab-hover-bottom) 100%) !important;
+  border-color: var(--kam-primary-45) !important;
+  box-shadow:
+    inset 0 1px 0 var(--kam-oxy-specular),
+    0 0 5px var(--kam-primary-28) !important;
+}
+
+.tab-background:is([selected], [multiselected]) {
+  background-color: var(--kam-oxy-slab-bottom) !important;
+  background-image: linear-gradient(180deg, var(--kam-oxy-slab-top) 0%, var(--kam-oxy-slab-bottom) 65%) !important;
+  border: 1px solid var(--kam-border-strong) !important;
+  border-bottom-color: transparent !important;
+  box-shadow:
+    inset 0 1px 0 var(--kam-oxy-specular),
+    0 -1px 3px var(--kam-shadow-soft) !important;
+  outline: none !important;
+}
+
+/* vertical tabs (Nova / sidebar.verticalTabs) */
+#tabbrowser-tabs[orient="vertical"] .tab-background {
+  border-radius: 4px !important;
+  margin-block: 2px !important;
+}
+
+#tabbrowser-tabs[orient="vertical"] .tab-background:is([selected], [multiselected]) {
+  border-bottom-color: var(--kam-border-strong) !important;
+  box-shadow:
+    inset 0 1px 0 var(--kam-oxy-specular),
+    0 1px 3px var(--kam-shadow-soft),
+    0 0 4px var(--kam-primary-28) !important;
+}
+
+.tab-close-button {
+  border-radius: 3px !important;
+}
+
+.tab-group-label {
+  border-radius: 4px !important;
+}
+
+.tab-close-button:hover {
+  background-color: var(--kam-primary-28) !important;
+  box-shadow: 0 0 4px var(--kam-primary-45) !important;
+}
+
+/* Oxygen toolbar buttons: glossy slab + outer hover glow, sunken on active */
+toolbarbutton.toolbarbutton-1 > .toolbarbutton-icon,
+toolbarbutton.toolbarbutton-1 > .toolbarbutton-badge-stack,
+#TabsToolbar .toolbarbutton-1 > .toolbarbutton-icon,
+#PersonalToolbar toolbarbutton.bookmark-item {
+  border-radius: 4px !important;
+  border: 1px solid transparent !important;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+toolbarbutton.toolbarbutton-1:not([disabled]):hover > .toolbarbutton-icon,
+toolbarbutton.toolbarbutton-1:not([disabled]):hover > .toolbarbutton-badge-stack,
+#PersonalToolbar toolbarbutton.bookmark-item:not([disabled]):hover {
+  background-image: linear-gradient(180deg, var(--kam-oxy-slab-hover-top) 0%, var(--kam-oxy-slab-hover-bottom) 100%) !important;
+  border-color: var(--kam-primary-60) !important;
+  box-shadow:
+    inset 0 1px 0 var(--kam-oxy-specular),
+    0 1px 2px var(--kam-shadow-soft),
+    0 0 5px var(--kam-primary-45) !important;
+}
+
+toolbarbutton.toolbarbutton-1:not([disabled]):is([open], [checked], :active) > .toolbarbutton-icon,
+toolbarbutton.toolbarbutton-1:not([disabled]):is([open], [checked], :active) > .toolbarbutton-badge-stack,
+#PersonalToolbar toolbarbutton.bookmark-item:not([disabled]):is([open], :active) {
+  background-image: linear-gradient(180deg, var(--kam-oxy-bottom) 0%, var(--kam-oxy-slab-bottom) 100%) !important;
+  border-color: var(--kam-primary) !important;
+  box-shadow:
+    inset 0 1px 2px var(--kam-oxy-hole-shadow),
+    0 0 4px var(--kam-primary-45) !important;
+}
+
+/* Oxygen sunken URL bar ("hole") with glowing focus halo */
+#urlbar-background,
+#searchbar {
+  background-color: var(--kam-surface-lowest) !important;
+  border: 1px solid var(--kam-border-strong) !important;
+  border-radius: 4px !important;
+  box-shadow:
+    inset 0 1px 2px var(--kam-oxy-hole-shadow),
+    0 1px 0 var(--kam-oxy-hole-rim) !important;
+  transition: border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+#urlbar:hover > #urlbar-background,
+#searchbar:hover {
+  border-color: var(--kam-primary-60) !important;
+  box-shadow:
+    inset 0 1px 2px var(--kam-oxy-hole-shadow),
+    0 0 4px var(--kam-primary-28) !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background,
+#urlbar[open] > #urlbar-background,
+#searchbar:focus-within {
+  border-color: var(--kam-primary) !important;
+  outline: none !important;
+  box-shadow:
+    inset 0 1px 2px var(--kam-oxy-hole-shadow),
+    0 0 0 1px var(--kam-primary-45),
+    0 0 7px var(--kam-primary-60) !important;
+}
+
+#urlbar[open] > #urlbar-background {
+  background-color: var(--kam-oxy-mid) !important;
+  background-image: linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-oxy-mid) 35%, var(--kam-oxy-bottom) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 var(--kam-oxy-specular-soft),
+    0 6px 18px var(--kam-shadow-popup),
+    0 0 6px var(--kam-primary-45) !important;
+}
+
+.urlbarView-row {
+  border-radius: 3px !important;
+}
+
+.urlbarView-row[selected] > .urlbarView-row-inner {
+  background-color: var(--kam-primary) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(0, 0, 0, 0.08) 100%) !important;
+  color: var(--kam-on-primary) !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+.urlbarView-row[selected] .urlbarView-url,
+.urlbarView-row[selected] .urlbarView-title-separator,
+.urlbarView-row[selected] .urlbarView-action {
+  color: var(--kam-on-primary) !important;
+}
+
+/* sidebar & Nova split-view framing */
+#sidebar-main,
+#sidebar-box {
+  background-color: var(--kam-oxy-mid) !important;
+  background-image: linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-oxy-mid) 40%, var(--kam-oxy-bottom) 100%) !important;
+  color: var(--kam-on-surface) !important;
+}
+
+#sidebar-header {
+  border-bottom: 1px solid var(--kam-border-strong) !important;
+  box-shadow: 0 1px 0 var(--kam-oxy-specular-soft) !important;
+}
+
+#sidebar-splitter {
+  border-color: var(--kam-border-strong) !important;
+  background-color: var(--kam-border-strong) !important;
+}
+
+#tabbrowser-tabpanels[splitview] .split-view-panel > .browserContainer {
+  border-radius: 4px !important;
+  border: 1px solid var(--kam-border-strong) !important;
+}
+
+/* Oxygen floating frames (menus, panels & popups) */
+menupopup,
+panel,
+menupopup:not([type="arrow"]),
+panel:not([type="arrow"]),
+panel[type="arrow"],
+menu > menupopup,
+menulist > menupopup,
+#contentAreaContextMenu,
+#tabContextMenu,
+#toolbar-context-menu,
+#placesContext,
+#appMenu-popup,
+.toolbar-menupopup {
+  appearance: none !important;
+  -moz-default-appearance: none !important;
+  color-scheme: {{ mode }} !important;
+  background: transparent !important;
+  --popup-background-color: linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-oxy-mid) 45%, var(--kam-oxy-bottom) 100%) !important;
+  --popup-border-color: var(--kam-border-strong) !important;
+  --background-color-box: var(--kam-oxy-mid) !important;
+  --background-color-canvas: var(--kam-oxy-mid) !important;
+  --panel-background-color: linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-oxy-mid) 45%, var(--kam-oxy-bottom) 100%) !important;
+  --panel-background: linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-oxy-mid) 45%, var(--kam-oxy-bottom) 100%) !important;
+  --panel-border-color: var(--kam-border-strong) !important;
+  --panel-text-color: {{ m.on_surface }} !important;
+  --panel-color: {{ m.on_surface }} !important;
+  --text-color: {{ m.on_surface }} !important;
+  --panel-border-radius: 4px !important;
+  --panel-separator-color: var(--kam-border-strong) !important;
+  --menu-background-color: var(--kam-oxy-mid) !important;
+  --menu-color: {{ m.on_surface }} !important;
+  --arrowpanel-background: linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-oxy-mid) 45%, var(--kam-oxy-bottom) 100%) !important;
+  --arrowpanel-color: {{ m.on_surface }} !important;
+  --arrowpanel-border-color: var(--kam-border-strong) !important;
+}
+
+menupopup::part(content),
+menupopup::part(arrowscrollbox),
+panel::part(content),
+.menupopup-arrowscrollbox {
+  appearance: none !important;
+  -moz-default-appearance: none !important;
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 0%, var(--kam-oxy-radial) 0%, transparent 100%),
+    linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-oxy-mid) 48%, var(--kam-oxy-bottom) 100%) !important;
+  background-color: var(--kam-oxy-mid) !important;
+  border: 1px solid var(--kam-border-strong) !important;
+  border-radius: 4px !important;
+  box-shadow:
+    inset 0 1px 0 var(--kam-oxy-specular),
+    0 6px 18px var(--kam-shadow-popup) !important;
+  color: {{ m.on_surface }} !important;
+}
+
+menupopup::part(arrowscrollbox-scrollbox),
+panelview,
+.panel-subview-body {
+  background: transparent !important;
+  color: var(--kam-on-surface) !important;
+}
+
+#context-navigation {
+  background-color: transparent !important;
+}
+
+menupopup menuseparator,
+panel toolbarseparator {
+  border-top-color: var(--kam-border-strong) !important;
+  color: var(--kam-border-strong) !important;
+}
+
+menuitem,
+menu,
+.subviewbutton {
+  border-radius: 3px !important;
+  color: var(--kam-on-surface) !important;
+}
+
+menuitem[disabled="true"],
+menu[disabled="true"],
+.subviewbutton[disabled="true"] {
+  color: var(--kam-on-surface-muted) !important;
+}
+
+menuitem[_moz-menuactive="true"]:not([disabled="true"]),
+menu[_moz-menuactive="true"]:not([disabled="true"]),
+.subviewbutton:not([disabled="true"]):hover {
+  background-color: var(--kam-primary-28) !important;
+  background-image: linear-gradient(180deg, var(--kam-primary-28) 0%, var(--kam-primary-18) 100%) !important;
+  box-shadow: inset 0 1px 0 var(--kam-oxy-specular-soft) !important;
+  color: var(--kam-on-surface) !important;
+}
+
+/* findbar */
+findbar {
+  background-color: var(--kam-oxy-mid) !important;
+  background-image: linear-gradient(180deg, var(--kam-oxy-top) 0%, var(--kam-oxy-bottom) 100%) !important;
+  border-top: 1px solid var(--kam-border-strong) !important;
+  box-shadow: inset 0 1px 0 var(--kam-oxy-specular-soft) !important;
+  color: var(--kam-on-surface) !important;
+}
+
+.findbar-textbox {
+  background-color: var(--kam-surface-lowest) !important;
+  border: 1px solid var(--kam-border-strong) !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 1px 2px var(--kam-oxy-hole-shadow) !important;
+  color: var(--kam-on-surface) !important;
+}
+
+.findbar-textbox:focus {
+  border-color: var(--kam-primary) !important;
+  box-shadow:
+    inset 0 1px 2px var(--kam-oxy-hole-shadow),
+    0 0 6px var(--kam-primary-60) !important;
+}
