@@ -12,6 +12,7 @@ from pydantic import AfterValidator, BaseModel, Field
 ThemeMode = Literal["dark", "light"]
 SourceType = Literal["preset", "wallpaper"]
 Slot = Literal["A", "B"]
+FirefoxChromeTheme = Literal["auto", "breeze", "oxygen"]
 
 MATUGEN_SCHEMES: tuple[str, ...] = (
     "scheme-tonal-spot",
@@ -175,6 +176,8 @@ class Config(BaseModel):
     enable_flatpak_kde: bool = True
     enable_gtk4: bool = True
     enable_pywalfox: bool = True
+    enable_firefox_chrome: bool = False
+    firefox_chrome_theme: FirefoxChromeTheme = "auto"
     enable_emacs: bool = True
     enable_vesktop: bool = True
     enable_fluxer: bool = True
@@ -208,6 +211,7 @@ class Config(BaseModel):
     godot_config_dir: str | None = None
     aseprite_theme_dir: str | None = None
     aseprite_base_theme_dir: str | None = None
+    firefox_profile_dir: str | None = None
     templates_dir: str | None = None
 
 

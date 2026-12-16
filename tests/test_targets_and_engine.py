@@ -27,6 +27,11 @@ from kameleon.targets.aseprite import (
     resolve_aseprite_theme_dir,
 )
 from kameleon.targets.emacs import EmacsTarget, resolve_emacs_theme_path
+from kameleon.targets.firefox_chrome import (
+    FirefoxChromeTarget,
+    discover_firefox_profiles,
+    resolve_firefox_chrome_theme,
+)
 from kameleon.targets.flatpak_kde import FlatpakKdeTarget, has_flatpak_kde_override
 from kameleon.targets.fluxer import FluxerTarget, resolve_fluxer_theme_path
 from kameleon.targets.ghostty import GhosttyTarget, resolve_ghostty_theme_path
@@ -1898,3 +1903,206 @@ def test_apply_palette_and_set_mode_styles_sync_flatpak_after_application_style(
     assert any(r.name == "flatpak-kde" and r.applied for r in set_results)
     updated_flatpak_kdeglobals = (var_app_dir / "org.kde.marknote" / "config" / "kdeglobals").read_text(encoding="utf-8")
     assert "widgetStyle=Fusion" in updated_flatpak_kdeglobals
+
+
+def test_resolve_firefox_chrome_theme_auto_and_explicit(tmp_path: Path) -> None:
+    kdeglobals = tmp_path / "kdeglobals"
+    kdeglobals.write_text("[KDE]\nwidgetStyle=Oxygen\n", encoding="utf-8")
+
+    # explicit overrides always win
+    assert resolve_firefox_chrome_theme("breeze", "dark", kdeglobals_path=kdeglobals) == "breeze"
+    assert resolve_firefox_chrome_theme("oxygen", "light", kdeglobals_path=kdeglobals) == "oxygen"
+
+    # auto checks per-mode configured application style first
+    cfg = Config(dark_application_style="Breeze", light_application_style="Oxygen")
+    assert resolve_firefox_chrome_theme("auto", "dark", config=cfg, kdeglobals_path=kdeglobals) == "breeze"
+    assert resolve_firefox_chrome_theme("auto", "light", config=cfg, kdeglobals_path=kdeglobals) == "oxygen"
+
+    # auto falls back to kdeglobals widgetStyle when mode style is unset
+    empty_cfg = Config()
+    assert resolve_firefox_chrome_theme("auto", "dark", config=empty_cfg, kdeglobals_path=kdeglobals) == "oxygen"
+
+    kdeglobals.write_text("[KDE]\nwidgetStyle=Breeze\n", encoding="utf-8")
+    assert resolve_firefox_chrome_theme("auto", "dark", config=empty_cfg, kdeglobals_path=kdeglobals) == "breeze"
+
+    # non-oxygen styles (e.g. Klassy) and missing kdeglobals fall back to breeze
+    klassy_cfg = Config(dark_application_style="Klassy")
+    assert resolve_firefox_chrome_theme("auto", "dark", config=klassy_cfg, kdeglobals_path=kdeglobals) == "breeze"
+    kdeglobals.write_text("[KDE]\nwidgetStyle=Klassy\n", encoding="utf-8")
+    assert resolve_firefox_chrome_theme("auto", "dark", config=empty_cfg, kdeglobals_path=kdeglobals) == "breeze"
+    assert resolve_firefox_chrome_theme("auto", "dark", config=empty_cfg, kdeglobals_path=tmp_path / "missing") == "breeze"
+
+
+def test_discover_firefox_profiles_reads_install_and_profile_defaults(tmp_path: Path) -> None:
+    native_root = tmp_path / "native-firefox"
+    prof_default = native_root / "abcd.default-release"
+    prof_other = native_root / "efgh.dev"
+    prof_default.mkdir(parents=True)
+    prof_other.mkdir(parents=True)
+    (native_root / "profiles.ini").write_text(
+        "[Install1234]\n"
+        "Default=abcd.default-release\n"
+        "\n"
+        "[Profile0]\n"
+        "Name=dev\n"
+        "IsRelative=1\n"
+        "Path=efgh.dev\n"
+        "Default=1\n",
+        encoding="utf-8",
+    )
+
+    flatpak_root = tmp_path / "flatpak-firefox"
+    prof_fp = flatpak_root / "fp.default"
+    prof_fp.mkdir(parents=True)
+    (flatpak_root / "profiles.ini").write_text(
+        "[Profile0]\n"
+        "Name=default\n"
+        "IsRelative=1\n"
+        "Path=fp.default\n"
+        "Default=1\n",
+        encoding="utf-8",
+    )
+
+    found = discover_firefox_profiles(search_roots=[native_root, flatpak_root])
+    assert found == [prof_default, prof_fp]
+
+    override = tmp_path / "explicit-profile"
+    assert discover_firefox_profiles(override_dir=override, search_roots=[native_root]) == [override]
+
+
+def test_firefox_chrome_target_renders_breeze_and_oxygen_and_preserves_user_files(tmp_path: Path) -> None:
+    profile = tmp_path / "profile"
+    chrome_dir = profile / "chrome"
+    chrome_dir.mkdir(parents=True)
+
+    # pre-existing user rules and prefs must be preserved across applies
+    user_chrome = chrome_dir / "userChrome.css"
+    user_chrome.write_text(
+        '@namespace url("http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul");\n'
+        ".my-custom-rule { color: red; }\n",
+        encoding="utf-8",
+    )
+    user_js = profile / "user.js"
+    user_js.write_text('user_pref("browser.compactmode.show", true);\n', encoding="utf-8")
+
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    dark_palette = get_preset("catppuccin-mocha")
+    breeze_target = FirefoxChromeTarget(theme="breeze", profile_dir=profile)
+    res_breeze = breeze_target.apply(dark_palette, renderer, state)
+    assert res_breeze.applied is True
+    assert "breeze" in res_breeze.message
+
+    colors_css = (chrome_dir / "kameleon" / "colors.css").read_text(encoding="utf-8")
+    chrome_css = (chrome_dir / "kameleon" / "chrome.css").read_text(encoding="utf-8")
+    content_css = (chrome_dir / "kameleon" / "content.css").read_text(encoding="utf-8")
+    assert dark_palette.material.primary in colors_css
+    assert dark_palette.material.background in colors_css
+    assert "--kam-color-scheme: dark;" in colors_css
+    assert "--toolbox-background-gradient: none !important;" in chrome_css
+    assert "--tab-border-color-accent: transparent !important;" in chrome_css
+    assert "--panel-background-color: var(--kam-surface-container) !important;" in chrome_css
+    assert f"background: {dark_palette.material.surface_container} !important;" in chrome_css
+    assert f"--popup-background-color: {dark_palette.material.surface_container} !important;" in chrome_css
+    assert "inset 0 3px 0 0 var(--kam-primary)" in chrome_css
+    assert 'url-prefix("about:")' in content_css
+    assert "--page-nav-button-background-color-selected: var(--kam-primary) !important;" in content_css
+    assert "--fxview-background-color: var(--kam-bg) !important;" in content_css
+
+    uc_text = user_chrome.read_text(encoding="utf-8")
+    assert '@import "kameleon/icons.css";' in uc_text
+    assert uc_text.index('@import "kameleon/colors.css";') < uc_text.index(".my-custom-rule")
+    assert "@namespace" in uc_text
+    assert uc_text.index("@namespace") < uc_text.index('@import "kameleon/colors.css";')
+    assert ".my-custom-rule { color: red; }" in uc_text
+
+    ujs_text = user_js.read_text(encoding="utf-8")
+    assert 'user_pref("browser.compactmode.show", true);' in ujs_text
+    assert 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);' in ujs_text
+    assert 'user_pref("widget.gtk.native-context-menus", false);' in ujs_text
+
+    # re-applying with oxygen in light mode updates in-place without duplicating blocks
+    light_palette = get_preset("catppuccin-latte")
+    oxygen_target = FirefoxChromeTarget(theme="oxygen", profile_dir=profile)
+    res_oxygen = oxygen_target.apply(light_palette, renderer, state)
+    assert res_oxygen.applied is True
+    assert "oxygen" in res_oxygen.message
+
+    oxy_chrome_css = (chrome_dir / "kameleon" / "chrome.css").read_text(encoding="utf-8")
+    assert "radial-gradient(" in oxy_chrome_css
+    assert "--tab-border-color-accent: transparent !important;" in oxy_chrome_css
+    uc_after = user_chrome.read_text(encoding="utf-8")
+    assert uc_after.count("/* kameleon:start */") == 1
+    assert ".my-custom-rule { color: red; }" in uc_after
+    ujs_after = user_js.read_text(encoding="utf-8")
+    assert ujs_after.count("// kameleon:start") == 1
+
+
+def test_default_targets_allows_pywalfox_and_firefox_chrome_independently(tmp_path: Path) -> None:
+    profile = tmp_path / "ff-profile"
+    cfg_both = Config(
+        enable_plasma=False,
+        enable_flatpak_kde=False,
+        enable_gtk4=False,
+        enable_pywalfox=True,
+        enable_firefox_chrome=True,
+        firefox_chrome_theme="oxygen",
+        firefox_profile_dir=str(profile),
+        enable_emacs=False,
+        enable_vesktop=False,
+        enable_fluxer=False,
+        enable_ghostty=False,
+        enable_konsole=False,
+        enable_kwi=False,
+        enable_kate=False,
+        enable_godot=False,
+        enable_aseprite=False,
+    )
+    targets = default_targets(cfg_both)
+    assert [t.name for t in targets] == ["pywalfox", "firefox-chrome"]
+    ff = targets[1]
+    assert isinstance(ff, FirefoxChromeTarget)
+    assert ff.theme == "oxygen"
+    assert ff.profile_dir == profile
+
+
+def test_firefox_chrome_syncs_breeze_svg_and_oxygen_png_icons(tmp_path: Path) -> None:
+    icons_root = tmp_path / "icons"
+    breeze_dir = icons_root / "breeze" / "actions" / "16"
+    breeze_dir.mkdir(parents=True)
+    (breeze_dir / "go-previous.svg").write_text(
+        '<svg viewBox="0 0 16 16"><style>.ColorScheme-Text { color:#232629; }</style>'
+        '<path class="ColorScheme-Text" fill="currentColor" d="M0 0"/></svg>',
+        encoding="utf-8",
+    )
+
+    oxy_dir = icons_root / "oxygen" / "base" / "32x32" / "actions"
+    oxy_dir.mkdir(parents=True)
+    (oxy_dir / "go-previous.png").write_bytes(b"\x89PNG\r\n\x1a\noxygen")
+
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    renderer = TemplateRenderer()
+    state = KameleonState()
+
+    light_palette = get_preset("catppuccin-latte")
+    breeze_target = FirefoxChromeTarget(theme="breeze", profile_dir=profile, icon_dirs=[icons_root])
+    res_breeze = breeze_target.apply(light_palette, renderer, state)
+    assert res_breeze.applied is True
+
+    synced_svg = profile / "chrome" / "kameleon" / "icons" / "back.svg"
+    assert synced_svg.is_file()
+    assert light_palette.material.on_surface in synced_svg.read_text(encoding="utf-8")
+    icons_css = (profile / "chrome" / "kameleon" / "icons.css").read_text(encoding="utf-8")
+    assert '#back-button { list-style-image: url("icons/back.svg") !important; }' in icons_css
+
+    # switching to oxygen removes stale back.svg and writes back.png
+    oxy_target = FirefoxChromeTarget(theme="oxygen", profile_dir=profile, icon_dirs=[icons_root])
+    res_oxy = oxy_target.apply(light_palette, renderer, state)
+    assert res_oxy.applied is True
+    assert not synced_svg.exists()
+    synced_png = profile / "chrome" / "kameleon" / "icons" / "back.png"
+    assert synced_png.read_bytes() == b"\x89PNG\r\n\x1a\noxygen"
+    oxy_icons_css = (profile / "chrome" / "kameleon" / "icons.css").read_text(encoding="utf-8")
+    assert '#back-button { list-style-image: url("icons/back.png") !important; }' in oxy_icons_css
