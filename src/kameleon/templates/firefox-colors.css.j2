@@ -4,18 +4,25 @@
 {% set border_subtle = (m.surface | blend(m.on_surface, 0.16)) if is_dark else (m.surface | blend(m.on_surface, 0.20)) -%}
 {% set border_strong = (m.surface | blend(m.on_surface, 0.28)) if is_dark else (m.surface | blend(m.on_surface, 0.34)) -%}
 {% set tab_inactive_bg = (m.surface_container_low | blend(m.shadow, 0.18)) if is_dark else (m.surface_container_low | blend(m.on_surface, 0.06)) -%}
-{% set oxy_top = (m.surface_container_high | blend("#ffffff", 0.09)) if is_dark else (m.surface_bright | blend("#ffffff", 0.35)) -%}
-{% set oxy_mid = m.surface_container if is_dark else m.surface_container_low -%}
-{% set oxy_bottom = (m.surface_container_lowest | blend("#000000", 0.15)) if is_dark else (m.surface_dim | blend(m.on_surface, 0.07)) -%}
-{% set oxy_radial = (m.surface_bright | blend("#ffffff", 0.14)) if is_dark else (m.surface_bright | blend("#ffffff", 0.55)) -%}
+{% set oxy_top = m.surface_container if is_dark else m.surface_container_low -%}
+{% set oxy_mid = (m.surface_container | blend(m.background, 0.5)) if is_dark else m.surface_container_low -%}
+{% set oxy_bottom = m.background if is_dark else (m.surface_container_low | blend(m.surface_dim, 0.45)) -%}
+{% set oxy_radial = (m.surface_container_high | blend("#ffffff", 0.10)) if is_dark else m.surface_bright -%}
+{% set oxy_tab_active_top = (m.surface_container_high | blend(m.surface_container, 0.55)) if is_dark else (m.background | blend("#ffffff", 0.35)) -%}
+{% set oxy_tab_active_bottom = oxy_mid -%}
 {% set oxy_slab_top = (m.surface_container_highest | blend("#ffffff", 0.12)) if is_dark else (m.surface_bright | blend("#ffffff", 0.55)) -%}
 {% set oxy_slab_bottom = m.surface_container if is_dark else m.surface_container_high -%}
 {% set oxy_slab_hover_top = (m.surface_container_highest | blend(m.primary, 0.16)) if is_dark else (m.surface_bright | blend(m.primary, 0.12)) -%}
 {% set oxy_slab_hover_bottom = (m.surface_container | blend(m.primary, 0.12)) if is_dark else (m.surface_container_high | blend(m.primary, 0.10)) -%}
+{% set oxy_bevel_dark = "rgba(0, 0, 0, 0.55)" if is_dark else "rgba(0, 0, 0, 0.24)" -%}
+{% set oxy_bevel_light = "rgba(255, 255, 255, 0.13)" if is_dark else "rgba(255, 255, 255, 0.78)" -%}
+{% set oxy_groove_light = "rgba(255, 255, 255, 0.06)" if is_dark else "rgba(255, 255, 255, 0.55)" -%}
 {% set oxy_specular = "rgba(255, 255, 255, 0.16)" if is_dark else "rgba(255, 255, 255, 0.72)" -%}
 {% set oxy_specular_soft = "rgba(255, 255, 255, 0.09)" if is_dark else "rgba(255, 255, 255, 0.50)" -%}
-{% set oxy_hole_shadow = "rgba(0, 0, 0, 0.52)" if is_dark else "rgba(0, 0, 0, 0.22)" -%}
-{% set oxy_hole_rim = "rgba(255, 255, 255, 0.08)" if is_dark else "rgba(255, 255, 255, 0.75)" -%}
+{% set oxy_hole_bg = (m.surface_container_lowest | blend("#000000", 0.28)) if is_dark else m.surface_container_lowest -%}
+{% set oxy_hole_border = "rgba(0, 0, 0, 0.65)" if is_dark else "rgba(0, 0, 0, 0.28)" -%}
+{% set oxy_hole_shadow = "rgba(0, 0, 0, 0.62)" if is_dark else "rgba(0, 0, 0, 0.24)" -%}
+{% set oxy_hole_rim = "rgba(255, 255, 255, 0.09)" if is_dark else "rgba(255, 255, 255, 0.78)" -%}
 {% set shadow_soft = "rgba(0, 0, 0, 0.42)" if is_dark else "rgba(0, 0, 0, 0.16)" -%}
 {% set shadow_popup = "rgba(0, 0, 0, 0.58)" if is_dark else "rgba(0, 0, 0, 0.24)" -%}
 
@@ -64,14 +71,21 @@
   --kam-oxy-top: {{ oxy_top }};
   --kam-oxy-mid: {{ oxy_mid }};
   --kam-oxy-bottom: {{ oxy_bottom }};
-  --kam-oxy-radial: {{ oxy_radial | rgba(0.42 if is_dark else 0.65) }};
-  --kam-oxy-radial-mid: {{ oxy_radial | rgba(0.16 if is_dark else 0.25) }};
+  --kam-oxy-radial: {{ oxy_radial | rgba(0.72 if is_dark else 0.78) }};
+  --kam-oxy-radial-mid: {{ oxy_radial | rgba(0.28 if is_dark else 0.32) }};
+  --kam-oxy-tab-active-top: {{ oxy_tab_active_top }};
+  --kam-oxy-tab-active-bottom: {{ oxy_tab_active_bottom }};
   --kam-oxy-slab-top: {{ oxy_slab_top }};
   --kam-oxy-slab-bottom: {{ oxy_slab_bottom }};
   --kam-oxy-slab-hover-top: {{ oxy_slab_hover_top }};
   --kam-oxy-slab-hover-bottom: {{ oxy_slab_hover_bottom }};
+  --kam-oxy-bevel-dark: {{ oxy_bevel_dark }};
+  --kam-oxy-bevel-light: {{ oxy_bevel_light }};
+  --kam-oxy-groove-light: {{ oxy_groove_light }};
   --kam-oxy-specular: {{ oxy_specular }};
   --kam-oxy-specular-soft: {{ oxy_specular_soft }};
+  --kam-oxy-hole-bg: {{ oxy_hole_bg }};
+  --kam-oxy-hole-border: {{ oxy_hole_border }};
   --kam-oxy-hole-shadow: {{ oxy_hole_shadow }};
   --kam-oxy-hole-rim: {{ oxy_hole_rim }};
 

@@ -2029,9 +2029,22 @@ def test_firefox_chrome_target_renders_breeze_and_oxygen_and_preserves_user_file
     assert res_oxygen.applied is True
     assert "oxygen" in res_oxygen.message
 
+    oxy_colors_css = (chrome_dir / "kameleon" / "colors.css").read_text(encoding="utf-8")
+    assert "--kam-oxy-bevel-dark:" in oxy_colors_css
+    assert "--kam-oxy-tab-active-top:" in oxy_colors_css
+    assert "--kam-oxy-tab-active-bottom:" in oxy_colors_css
+    assert "--kam-oxy-hole-bg:" in oxy_colors_css
+    assert "--kam-oxy-hole-border:" in oxy_colors_css
+
     oxy_chrome_css = (chrome_dir / "kameleon" / "chrome.css").read_text(encoding="utf-8")
     assert "radial-gradient(" in oxy_chrome_css
     assert "--tab-border-color-accent: transparent !important;" in oxy_chrome_css
+    assert "box-shadow: inset 0 -1px 0 var(--kam-oxy-bevel-dark) !important;" in oxy_chrome_css
+    assert "border-top: none !important;" in oxy_chrome_css
+    assert "var(--kam-oxy-tab-active-top)" in oxy_chrome_css
+    assert "inset 0 -2px 0 var(--kam-primary)" in oxy_chrome_css
+    assert "background-color: var(--kam-oxy-hole-bg) !important;" in oxy_chrome_css
+    assert "border: 1px solid var(--kam-oxy-hole-border) !important;" in oxy_chrome_css
     uc_after = user_chrome.read_text(encoding="utf-8")
     assert uc_after.count("/* kameleon:start */") == 1
     assert ".my-custom-rule { color: red; }" in uc_after
