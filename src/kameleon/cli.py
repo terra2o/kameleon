@@ -26,6 +26,7 @@ from kameleon.engine import (
     set_auto_wallpaper,
     set_mode_styles,
     set_mode_wallpaper,
+    sync_flatpak_kde_for_styles,
 )
 from kameleon.plasmoid_pkg import install_plasmoid, uninstall_plasmoid
 from kameleon.schema import (
@@ -501,7 +502,8 @@ def config_set(
     style_switcher_turned_on = (not old_cfg.enable_style_switcher) and validated.enable_style_switcher
     if validated.enable_style_switcher:
         if style_switcher_turned_on:
-            apply_mode_styles(active_mode, validated)
+            style_results = apply_mode_styles(active_mode, validated)
+            sync_flatpak_kde_for_styles(validated, style_results)
         else:
             changed_style_kinds = [
                 kind
@@ -510,7 +512,8 @@ def config_set(
                 != getattr(validated, dark_field if active_mode == "dark" else light_field)
             ]
             if changed_style_kinds:
-                apply_mode_styles(active_mode, validated, kinds=changed_style_kinds)
+                style_results = apply_mode_styles(active_mode, validated, kinds=changed_style_kinds)
+                sync_flatpak_kde_for_styles(validated, style_results)
 
     active_mult_key = "dark_color_multiplier" if active_mode == "dark" else "light_color_multiplier"
     active_mult_changed = getattr(old_cfg, active_mult_key) != getattr(validated, active_mult_key)
@@ -743,6 +746,9 @@ def styles_on() -> None:
     cfg.enable_style_switcher = True
     save_config(cfg)
     results = apply_mode_styles(load_state().mode, cfg)
+    flatpak_res = sync_flatpak_kde_for_styles(cfg, results)
+    if flatpak_res is not None:
+        results.append(flatpak_res)
     _notify_daemon_reload()
     typer.echo("Style switcher enabled.")
     if results:

@@ -110,7 +110,12 @@ def apply_palette(
         wall_result = apply_mode_wallpaper(palette.mode, cfg)
         if wall_result is not None:
             results.append(wall_result)
-        results.extend(apply_mode_styles(palette.mode, cfg))
+        style_results = apply_mode_styles(palette.mode, cfg)
+        results.extend(style_results)
+        _merge_flatpak_result(
+            results,
+            sync_flatpak_kde_for_styles(cfg, style_results, targets=targets),
+        )
 
     save_state(current_state, state_path)
     return current_state, results
@@ -215,17 +220,58 @@ _STYLE_TARGET_NAMES: frozenset[str] = frozenset(
 )
 
 
+def sync_flatpak_kde_for_styles(
+    cfg: Config,
+    style_results: list[TargetResult],
+    targets: list[Target] | None = None,
+) -> TargetResult | None:
+    """Re-sync Flatpak kdeglobals after application style updates."""
+    if not cfg.enable_flatpak_kde:
+        return None
+    if not any(r.name == "application-style" for r in style_results):
+        return None
+
+    flatpak_target: FlatpakKdeTarget | None = None
+    if targets is not None:
+        for target in targets:
+            if isinstance(target, FlatpakKdeTarget):
+                flatpak_target = target
+                break
+        if flatpak_target is None:
+            return None
+    else:
+        flatpak_target = FlatpakKdeTarget()
+
+    return flatpak_target.sync(emit_signals=True, only_if_changed=True)
+
+
+def _merge_flatpak_result(results: list[TargetResult], flatpak_res: TargetResult | None) -> None:
+    if flatpak_res is None:
+        return
+    for idx, existing in enumerate(results):
+        if existing.name == flatpak_res.name:
+            results[idx] = flatpak_res
+            return
+    results.append(flatpak_res)
+
+
 def _append_missing_mode_extras(
     results: list[TargetResult],
     mode: ThemeMode,
     cfg: Config,
+    targets: list[Target] | None = None,
 ) -> None:
     if not any(r.name == "plasma-wallpaper" for r in results):
         wall_result = apply_mode_wallpaper(mode, cfg)
         if wall_result is not None:
             results.append(wall_result)
     if not any(r.name in _STYLE_TARGET_NAMES for r in results):
-        results.extend(apply_mode_styles(mode, cfg))
+        style_results = apply_mode_styles(mode, cfg)
+        results.extend(style_results)
+        _merge_flatpak_result(
+            results,
+            sync_flatpak_kde_for_styles(cfg, style_results, targets=targets),
+        )
 
 
 def apply_mode(
@@ -250,7 +296,7 @@ def apply_mode(
             state_path=state_path,
             targets=targets,
         )
-        _append_missing_mode_extras(results, new_mode, cfg)
+        _append_missing_mode_extras(results, new_mode, cfg, targets=targets)
         return palette, state, results
 
     if current_state.source == "preset" and current_state.preset:
@@ -262,7 +308,7 @@ def apply_mode(
                 state_path=state_path,
                 targets=targets,
             )
-            _append_missing_mode_extras(results, new_mode, cfg)
+            _append_missing_mode_extras(results, new_mode, cfg, targets=targets)
             return palette, state, results
 
     # fallback: no paired preset or wallpaper yet; update mode and sync gsettings
@@ -280,7 +326,7 @@ def apply_mode(
             warnings=warnings,
         )
     ]
-    _append_missing_mode_extras(results, new_mode, cfg)
+    _append_missing_mode_extras(results, new_mode, cfg, targets=targets)
     return None, current_state, results
 
 
@@ -335,6 +381,7 @@ def set_mode_styles(
     results: list[TargetResult] = []
     if changed_kinds and cfg.enable_style_switcher and load_state(state_path).mode == mode:
         results = apply_mode_styles(mode, cfg, kinds=changed_kinds)
+        _merge_flatpak_result(results, sync_flatpak_kde_for_styles(cfg, results))
     return cfg, results
 
 

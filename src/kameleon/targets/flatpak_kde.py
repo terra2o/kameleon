@@ -11,11 +11,13 @@ from kameleon.schema import KameleonState, Palette, atomic_write_text
 from kameleon.targets.base import Target, TargetResult
 
 _KDE_RUNTIME_PREFIX = "org.kde.Platform"
+_OXYGEN_KSTYLE_ID = "org.kde.KStyle.Oxygen"
 _NO_KDEGLOBALS_ENTRIES = {"!xdg-config/kdeglobals", "!xdg-config/kdeglobals:ro"}
 _COLOR_SCHEMES_ENTRIES = {"xdg-data/color-schemes:ro", "xdg-data/color-schemes"}
 _SHARED_XDG_FS_ENTRIES = {"xdg-config/kameleon/flatpak-xdg:ro", "xdg-config/kameleon/flatpak-xdg"}
 _KCONFIG_NOTIFY_PAYLOAD = (
     "{'General': [b'ColorScheme'], "
+    "'KDE': [b'widgetStyle'], "
     "'Colors:Window': [b'BackgroundNormal'], "
     "'Colors:View': [b'BackgroundNormal'], "
     "'Colors:Button': [b'BackgroundNormal'], "
@@ -184,12 +186,41 @@ def list_kde_flatpak_apps(flatpak_bin: str) -> tuple[list[str], str | None]:
     return apps, None
 
 
-def emit_kde_reload_signals() -> list[str]:
-    warnings: list[str] = []
-    dbus_send = shutil.which("dbus-send")
-    gdbus = shutil.which("gdbus")
+def _read_kdeglobals_widget_style(kdeglobals_text: str) -> str | None:
+    parser = configparser.RawConfigParser(strict=False)
+    parser.optionxform = str
+    try:
+        parser.read_string(kdeglobals_text)
+    except Exception:
+        return None
+    if not parser.has_option("KDE", "widgetStyle"):
+        return None
+    val = parser.get("KDE", "widgetStyle").strip()
+    return val or None
 
-    # notify qt/plasma-integration (KHintsSettings::slotNotifyChange PaletteChanged=0)
+
+def has_flatpak_runtime(flatpak_bin: str, runtime_id: str) -> tuple[bool, str | None]:
+    """Return whether a Flatpak runtime or extension ID is installed."""
+    proc = subprocess.run(
+        [flatpak_bin, "list", "--runtime", "--columns=application"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        err = proc.stderr.strip() or proc.stdout.strip() or f"exit code {proc.returncode}"
+        return False, f"flatpak list --runtime failed: {err}"
+    for line in proc.stdout.splitlines():
+        if line.strip() == runtime_id:
+            return True, None
+    return False, None
+
+
+def _emit_kglobalsettings_notify(
+    change_type: int,
+    dbus_send: str | None,
+    gdbus: str | None,
+) -> str | None:
     if dbus_send:
         proc = subprocess.run(
             [
@@ -198,7 +229,7 @@ def emit_kde_reload_signals() -> list[str]:
                 "--type=signal",
                 "/KGlobalSettings",
                 "org.kde.KGlobalSettings.notifyChange",
-                "int32:0",
+                f"int32:{change_type}",
                 "int32:0",
             ],
             capture_output=True,
@@ -207,8 +238,9 @@ def emit_kde_reload_signals() -> list[str]:
         )
         if proc.returncode != 0:
             err = proc.stderr.strip() or proc.stdout.strip() or f"exit code {proc.returncode}"
-            warnings.append(f"dbus-send KGlobalSettings.notifyChange failed: {err}")
-    elif gdbus:
+            return f"dbus-send KGlobalSettings.notifyChange failed: {err}"
+        return None
+    if gdbus:
         proc = subprocess.run(
             [
                 gdbus,
@@ -218,7 +250,7 @@ def emit_kde_reload_signals() -> list[str]:
                 "/KGlobalSettings",
                 "--signal",
                 "org.kde.KGlobalSettings.notifyChange",
-                "0",
+                str(change_type),
                 "0",
             ],
             capture_output=True,
@@ -227,9 +259,20 @@ def emit_kde_reload_signals() -> list[str]:
         )
         if proc.returncode != 0:
             err = proc.stderr.strip() or proc.stdout.strip() or f"exit code {proc.returncode}"
-            warnings.append(f"gdbus KGlobalSettings.notifyChange failed: {err}")
-    else:
-        warnings.append("neither dbus-send nor gdbus found in PATH; skipped KGlobalSettings reload signal")
+            return f"gdbus KGlobalSettings.notifyChange failed: {err}"
+        return None
+    return "neither dbus-send nor gdbus found in PATH; skipped KGlobalSettings reload signal"
+
+
+def emit_kde_reload_signals(*, include_style: bool = False) -> list[str]:
+    warnings: list[str] = []
+    dbus_send = shutil.which("dbus-send")
+    gdbus = shutil.which("gdbus")
+
+    # notify qt/plasma-integration (KHintsSettings::slotNotifyChange PaletteChanged=0)
+    warn = _emit_kglobalsettings_notify(0, dbus_send, gdbus)
+    if warn:
+        warnings.append(warn)
 
     # notify KConfigWatcher (used by kirigami / KColorScheme)
     if gdbus:
@@ -253,6 +296,12 @@ def emit_kde_reload_signals() -> list[str]:
             warnings.append(f"gdbus kconfig.notify.ConfigChanged failed: {err}")
     elif dbus_send:
         warnings.append("gdbus not found in PATH; skipped kconfig.notify.ConfigChanged signal")
+
+    # notify qt/plasma-integration (KHintsSettings::slotNotifyChange StyleChanged=2)
+    if include_style and (dbus_send or gdbus):
+        style_warn = _emit_kglobalsettings_notify(2, dbus_send, gdbus)
+        if style_warn:
+            warnings.append(style_warn)
 
     return warnings
 
@@ -333,6 +382,7 @@ class FlatpakKdeTarget(Target):
             )
 
         kdeglobals_text = self.kdeglobals_path.read_text(encoding="utf-8")
+        widget_style = _read_kdeglobals_widget_style(kdeglobals_text)
 
         shared_written = False
         try:
@@ -352,6 +402,16 @@ class FlatpakKdeTarget(Target):
                 warnings=warnings,
             )
 
+        if widget_style and widget_style.casefold() == "oxygen":
+            has_oxygen, oxygen_warn = has_flatpak_runtime(flatpak_bin, _OXYGEN_KSTYLE_ID)
+            if oxygen_warn:
+                warnings.append(oxygen_warn)
+            elif not has_oxygen:
+                warnings.append(
+                    f"Oxygen application style is set, but {_OXYGEN_KSTYLE_ID} is not installed in Flatpak; "
+                    "see docs/targets.md to build it"
+                )
+
         synced = 0
         written = 0
         for app_id in apps:
@@ -364,7 +424,7 @@ class FlatpakKdeTarget(Target):
                 warnings.append(f"failed to sync kdeglobals for {app_id}: {exc}")
 
         if emit_signals and synced > 0 and (not only_if_changed or written > 0 or shared_written):
-            warnings.extend(emit_kde_reload_signals())
+            warnings.extend(emit_kde_reload_signals(include_style=bool(widget_style)))
 
         suffix = " (restart already-open KDE Flatpak apps once)" if override_added else ""
         if only_if_changed and written == 0 and not shared_written:
