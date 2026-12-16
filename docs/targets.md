@@ -152,9 +152,11 @@ If `pywalfox` is not found in `PATH`, `kameleon` still writes `~/.cache/wal/colo
 - **Output files** (inside each active Firefox profile):
   - `chrome/kameleon/colors.css`: Material + ANSI palette tokens for dark and light modes
   - `chrome/kameleon/chrome.css`: Breeze or Oxygen `userChrome.css` rules (with full Firefox 157-162+ Nova token overrides)
-  - `chrome/kameleon/content.css`: scoped `about:home`, `about:newtab`, `about:blank`, and `about:privatebrowsing` styling
-  - `chrome/userChrome.css`, `chrome/userContent.css`, and `user.js`: updated non-destructively via marked `kameleon:start` / `kameleon:end` blocks (enabling `toolkit.legacyUserProfileCustomizations.stylesheets`)
+  - `chrome/kameleon/icons.css` + `chrome/kameleon/icons/`: Breeze SVGs (recolored to Kameleon's palette) or Oxygen PNGs synced from your local XDG icon themes
+  - `chrome/kameleon/content.css`: Nova-aware `about:*` internal page styling (`about:preferences`, `about:firefoxview`, `about:addons`, `about:newtab`, `about:home`, `about:privatebrowsing`, etc.)
+  - `chrome/userChrome.css`, `chrome/userContent.css`, and `user.js`: updated non-destructively via marked `kameleon:start` / `kameleon:end` blocks (enabling `toolkit.legacyUserProfileCustomizations.stylesheets` and setting `widget.gtk.native-context-menus` to `false`)
 - **Live reload**: Takes effect the next time Firefox is restarted.
+- **Native GTK context menus on Linux**: Right-click context menus can only be styled by `userChrome.css` when `widget.gtk.native-context-menus` is `false`. Kameleon writes `user_pref("widget.gtk.native-context-menus", false);` into `user.js` automatically, which applies on the next Firefox restart. If a context menu still renders with your system GTK theme (for example staying dark in light mode), verify in `about:config` that `widget.gtk.native-context-menus` is `false` and restart Firefox.
 - **Coexistence with Pywalfox**: `enable_pywalfox` and `enable_firefox_chrome` are independent. You can use either one or both together, and `./install.sh` prompts you to choose during installation.
 - **Auto mode (`"auto"`)**: Follows your active KDE application widget style (`dark_application_style` / `light_application_style`, falling back to `kdeglobals` `[KDE] widgetStyle`). Any Oxygen style selects the Oxygen chrome; everything else defaults to Breeze.
 
