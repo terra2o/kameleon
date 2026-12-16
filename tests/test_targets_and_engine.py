@@ -9,15 +9,17 @@ from unittest.mock import patch
 from kameleon.daemon import KameleonDaemon, install_systemd_service
 from kameleon.engine import (
     apply_mode,
+    apply_palette,
     apply_preset,
     apply_wallpaper,
     default_targets,
     set_auto_wallpaper,
+    set_mode_styles,
     set_mode_wallpaper,
 )
 from kameleon.wallpaper import apply_mode_wallpaper, apply_plasma_wallpaper
 from kameleon.renderer import TemplateRenderer
-from kameleon.schema import Config, KameleonState, load_state, save_state
+from kameleon.schema import Config, KameleonState, load_state, save_config, save_state
 from kameleon.sources.presets import get_preset
 from kameleon.targets.aseprite import (
     AsepriteTarget,
@@ -1730,3 +1732,169 @@ def test_style_switcher_applies_on_mode_change_and_respects_disable(tmp_path: Pa
         assert apply_mode_styles("dark", disabled_cfg) == []
         apply_mode("dark", config=disabled_cfg, state_path=state_file, targets=[])
         assert calls == []
+
+
+def test_flatpak_kde_target_emits_style_signal_and_checks_oxygen_extension(tmp_path: Path) -> None:
+    kdeglobals = tmp_path / "config" / "kdeglobals"
+    kdeglobals.parent.mkdir(parents=True)
+    kdeglobals.write_text("[General]\nColorScheme=Kameleon_A\n[KDE]\nwidgetStyle=Oxygen\n", encoding="utf-8")
+
+    shared_xdg_dir = tmp_path / "config" / "kameleon" / "flatpak-xdg"
+    overrides_path = tmp_path / "overrides" / "global"
+    overrides_path.parent.mkdir(parents=True)
+    overrides_path.write_text(
+        "[Context]\n"
+        "filesystems=!xdg-config/kdeglobals;xdg-data/color-schemes:ro;xdg-config/kameleon/flatpak-xdg:ro;\n"
+        "\n"
+        "[Environment]\n"
+        f"XDG_CONFIG_DIRS=/app/etc/xdg:{shared_xdg_dir}:/etc/xdg\n",
+        encoding="utf-8",
+    )
+
+    var_app_dir = tmp_path / "var" / "app"
+    target = FlatpakKdeTarget(
+        kdeglobals_path=kdeglobals,
+        overrides_path=overrides_path,
+        var_app_dir=var_app_dir,
+        shared_xdg_dir=shared_xdg_dir,
+    )
+
+    def fake_which(name: str) -> str | None:
+        return {"flatpak": "/usr/bin/flatpak", "dbus-send": "/usr/bin/dbus-send", "gdbus": "/usr/bin/gdbus"}.get(name)
+
+    calls: list[list[str]] = []
+
+    def run_without_oxygen(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd == ["/usr/bin/flatpak", "list", "--app", "--columns=application,runtime"]:
+            return subprocess.CompletedProcess(cmd, 0, "org.kde.marknote\torg.kde.Platform/x86_64/6.11\n", "")
+        if cmd == ["/usr/bin/flatpak", "list", "--runtime", "--columns=application"]:
+            return subprocess.CompletedProcess(cmd, 0, "org.kde.Platform\norg.kde.KStyle.Adwaita\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.targets.flatpak_kde.shutil.which", side_effect=fake_which),
+        patch("kameleon.targets.flatpak_kde.subprocess.run", side_effect=run_without_oxygen),
+    ):
+        res_missing = target.sync(emit_signals=True, only_if_changed=False)
+
+    assert res_missing.applied is True
+    assert any("org.kde.KStyle.Oxygen" in w and "docs/targets.md" in w for w in res_missing.warnings)
+    assert [
+        "/usr/bin/dbus-send",
+        "--session",
+        "--type=signal",
+        "/KGlobalSettings",
+        "org.kde.KGlobalSettings.notifyChange",
+        "int32:2",
+        "int32:0",
+    ] in calls
+    gdbus_calls = [c for c in calls if c[0] == "/usr/bin/gdbus"]
+    assert any("'KDE': [b'widgetStyle']" in c[-1] for c in gdbus_calls)
+
+    calls.clear()
+
+    def run_with_oxygen(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd == ["/usr/bin/flatpak", "list", "--app", "--columns=application,runtime"]:
+            return subprocess.CompletedProcess(cmd, 0, "org.kde.marknote\torg.kde.Platform/x86_64/6.11\n", "")
+        if cmd == ["/usr/bin/flatpak", "list", "--runtime", "--columns=application"]:
+            return subprocess.CompletedProcess(cmd, 0, "org.kde.Platform\norg.kde.KStyle.Oxygen\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.targets.flatpak_kde.shutil.which", side_effect=fake_which),
+        patch("kameleon.targets.flatpak_kde.subprocess.run", side_effect=run_with_oxygen),
+    ):
+        res_present = target.sync(emit_signals=True, only_if_changed=False)
+
+    assert res_present.applied is True
+    assert not res_present.warnings
+
+
+def test_apply_palette_and_set_mode_styles_sync_flatpak_after_application_style(tmp_path: Path) -> None:
+    kdeglobals = tmp_path / "config" / "kdeglobals"
+    kdeglobals.parent.mkdir(parents=True)
+    kdeglobals.write_text("[General]\nColorScheme=Kameleon_A\n[KDE]\nwidgetStyle=Breeze\n", encoding="utf-8")
+
+    shared_xdg_dir = tmp_path / "config" / "kameleon" / "flatpak-xdg"
+    overrides_path = tmp_path / "overrides" / "global"
+    overrides_path.parent.mkdir(parents=True)
+    overrides_path.write_text(
+        "[Context]\n"
+        "filesystems=!xdg-config/kdeglobals;xdg-data/color-schemes:ro;xdg-config/kameleon/flatpak-xdg:ro;\n"
+        "\n"
+        "[Environment]\n"
+        f"XDG_CONFIG_DIRS=/app/etc/xdg:{shared_xdg_dir}:/etc/xdg\n",
+        encoding="utf-8",
+    )
+    var_app_dir = tmp_path / "var" / "app"
+    flatpak_target = FlatpakKdeTarget(
+        kdeglobals_path=kdeglobals,
+        overrides_path=overrides_path,
+        var_app_dir=var_app_dir,
+        shared_xdg_dir=shared_xdg_dir,
+    )
+
+    state_file = tmp_path / "state.json"
+    save_state(KameleonState(mode="dark"), state_file)
+    config_file = tmp_path / "config.json"
+    cfg = Config(
+        enable_flatpak_kde=True,
+        enable_style_switcher=True,
+        dark_application_style="Breeze",
+        light_application_style="Oxygen",
+    )
+    save_config(cfg, config_file)
+
+    def fake_which_styles(name: str) -> str | None:
+        return None if name == "kwriteconfig6" else f"/usr/bin/{name}"
+
+    def fake_which_flatpak(name: str) -> str | None:
+        return {"flatpak": "/usr/bin/flatpak", "dbus-send": "/usr/bin/dbus-send", "gdbus": "/usr/bin/gdbus"}.get(name)
+
+    def fake_run_flatpak(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if cmd == ["/usr/bin/flatpak", "list", "--app", "--columns=application,runtime"]:
+            return subprocess.CompletedProcess(cmd, 0, "org.kde.marknote\torg.kde.Platform/x86_64/6.11\n", "")
+        if cmd == ["/usr/bin/flatpak", "list", "--runtime", "--columns=application"]:
+            return subprocess.CompletedProcess(cmd, 0, "org.kde.KStyle.Oxygen\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    with (
+        patch("kameleon.styles._xdg_config_dir", return_value=kdeglobals.parent),
+        patch("kameleon.styles.shutil.which", side_effect=fake_which_styles),
+        patch("kameleon.styles.subprocess.run", return_value=subprocess.CompletedProcess([], 0, "", "")),
+        patch("kameleon.targets.flatpak_kde.shutil.which", side_effect=fake_which_flatpak),
+        patch("kameleon.targets.flatpak_kde.subprocess.run", side_effect=fake_run_flatpak),
+    ):
+        _, results = apply_palette(
+            get_preset("catppuccin-latte"),
+            config=cfg,
+            targets=[flatpak_target],
+            state_path=state_file,
+        )
+
+    flatpak_kdeglobals = (var_app_dir / "org.kde.marknote" / "config" / "kdeglobals").read_text(encoding="utf-8")
+    assert "widgetStyle=Oxygen" in flatpak_kdeglobals
+    assert sum(1 for r in results if r.name == "flatpak-kde") == 1
+
+    # set_mode_styles for active mode ("light") also triggers FlatpakKdeTarget sync
+    with (
+        patch("kameleon.styles._xdg_config_dir", return_value=kdeglobals.parent),
+        patch("kameleon.styles.shutil.which", side_effect=fake_which_styles),
+        patch("kameleon.styles.subprocess.run", return_value=subprocess.CompletedProcess([], 0, "", "")),
+        patch("kameleon.engine.FlatpakKdeTarget", return_value=flatpak_target),
+        patch("kameleon.targets.flatpak_kde.shutil.which", side_effect=fake_which_flatpak),
+        patch("kameleon.targets.flatpak_kde.subprocess.run", side_effect=fake_run_flatpak),
+    ):
+        _, set_results = set_mode_styles(
+            "light",
+            {"application": "Fusion"},
+            config=cfg,
+            config_path=config_file,
+            state_path=state_file,
+        )
+
+    assert any(r.name == "flatpak-kde" and r.applied for r in set_results)
+    updated_flatpak_kdeglobals = (var_app_dir / "org.kde.marknote" / "config" / "kdeglobals").read_text(encoding="utf-8")
+    assert "widgetStyle=Fusion" in updated_flatpak_kdeglobals

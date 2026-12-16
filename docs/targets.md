@@ -30,6 +30,92 @@ To disable this target and revert the override:
 1. Set `"enable_flatpak_kde": false` in `~/.config/kameleon/config.json`.
 2. Run `flatpak override --user --reset` (or remove `!xdg-config/kdeglobals`, `xdg-config/kameleon/flatpak-xdg:ro`, and `XDG_CONFIG_DIRS` from `~/.local/share/flatpak/overrides/global`).
 
+### Application Styles (including Oxygen)
+
+`org.kde.Platform` bundles `Breeze` and `Union` (alongside Qt's built-in `Fusion` and `Windows` styles) and reads `[KDE] widgetStyle` from the synced `kdeglobals`. Additional styles are loaded from `org.kde.KStyle.*` Flatpak runtime extensions (for example `org.kde.KStyle.Adwaita` or `org.kde.KStyle.Kvantum`).
+
+There is currently no official Flathub `org.kde.KStyle.Oxygen` package. If you use `Oxygen` as your application style in `kameleon`, KDE Flatpak apps will fall back to a built-in style unless you build and install `org.kde.KStyle.Oxygen` locally for your `org.kde.Platform` branch (for example `6.10` or `6.11`):
+
+1. Install `flatpak-builder` and the matching `org.kde.Sdk` branch:
+   ```bash
+   flatpak install --user flathub org.kde.Sdk//6.11
+   ```
+2. Create a build directory (for example `~/Projects/org.kde.KStyle.Oxygen`) with `org.kde.KStyle.Oxygen.metainfo.xml`:
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <component type="addon">
+     <id>org.kde.KStyle.Oxygen</id>
+     <extends>org.kde.Platform</extends>
+     <name>Oxygen Style</name>
+     <summary>Oxygen Qt widget style for KDE Flatpak applications</summary>
+     <metadata_license>CC0-1.0</metadata_license>
+     <project_license>GPL-2.0-or-later</project_license>
+   </component>
+   ```
+3. Create `org.kde.KStyle.Oxygen.json` in the same directory, stripping Plasma desktoptheme, wallpapers, and kdecoration targets so it builds against `org.kde.Sdk`:
+   ```json
+   {
+     "id": "org.kde.KStyle.Oxygen",
+     "branch": "6.11",
+     "runtime": "org.kde.Platform",
+     "runtime-version": "6.11",
+     "sdk": "org.kde.Sdk",
+     "build-extension": true,
+     "separate-locales": false,
+     "cleanup": ["/include", "/lib/cmake", "/lib/pkgconfig"],
+     "modules": [
+       {
+         "name": "oxygen",
+         "buildsystem": "cmake-ninja",
+         "config-opts": [
+           "-DCMAKE_BUILD_TYPE=Release",
+           "-DBUILD_TESTING=OFF",
+           "-DCMAKE_INSTALL_PREFIX=/usr/share/runtime/lib/plugins/Oxygen",
+           "-DKDE_INSTALL_QTPLUGINDIR=/usr/share/runtime/lib/plugins/Oxygen",
+           "-DKDE_INSTALL_LIBDIR=/usr/share/runtime/lib/plugins/Oxygen/lib"
+         ],
+         "sources": [
+           {
+             "type": "git",
+             "url": "https://invent.kde.org/plasma/oxygen.git",
+             "branch": "master"
+           },
+           {
+             "type": "shell",
+             "commands": [
+               "sed -i '/find_package(Plasma /d;/find_package(KDecoration/d;/add_subdirectory(desktoptheme)/d;/add_subdirectory(wallpapers)/d;/add_subdirectory(kdecoration)/d;/add_subdirectory(cursors)/d;/add_subdirectory(sounds)/d' CMakeLists.txt"
+             ]
+           }
+         ]
+       },
+       {
+         "name": "metainfo",
+         "buildsystem": "simple",
+         "build-commands": [
+           "install -Dm644 org.kde.KStyle.Oxygen.metainfo.xml /usr/share/runtime/lib/plugins/Oxygen/share/metainfo/org.kde.KStyle.Oxygen.metainfo.xml"
+         ],
+         "sources": [
+           {
+             "type": "file",
+             "path": "org.kde.KStyle.Oxygen.metainfo.xml"
+           }
+         ]
+       }
+     ]
+   }
+   ```
+4. Build and install into your `--user` Flatpak installation (repeat with `"branch"` / `"runtime-version"` set to `6.10` if you have apps still on `org.kde.Platform//6.10`):
+   ```bash
+   flatpak-builder --user --install --force-clean build-dir org.kde.KStyle.Oxygen.json
+   ```
+5. Verify the extension is installed and test with an app:
+   ```bash
+   flatpak list --runtime | grep KStyle
+   flatpak run --env=QT_STYLE_OVERRIDE=oxygen <app-id>
+   ```
+
+Once installed, setting `Oxygen` as your application style in `kameleon` (`kameleon styles set dark --application Oxygen`) syncs `widgetStyle=Oxygen` into Flatpak `kdeglobals` automatically.
+
 ---
 
 ## GTK4
