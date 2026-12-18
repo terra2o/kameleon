@@ -59,7 +59,7 @@
   --tab-text-color-selected: var(--kam-on-surface) !important;
   --tab-icon-fill-loading: var(--kam-primary) !important;
   --tab-attention-dot-color: var(--kam-primary) !important;
-  --tab-margin-block: 3px 0 !important;
+  --tab-margin-block: 3px !important;
   --tab-margin-block-vertical: 2px !important;
 
   --toolbar-field-background-color: var(--kam-oxy-hole-bg) !important;
@@ -167,11 +167,11 @@
   transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease !important;
 }
 
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab {
-  position: relative !important;
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([dragtarget]) {
+  position: relative;
 }
 
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([selected], [visuallyselected], :hover, [beforeselected-visible], :last-of-type)::after {
+#tabbrowser-tabs[orient="horizontal"]:not([movingtab]) .tabbrowser-tab:not([selected], [visuallyselected], :hover, [beforeselected-visible], [dragtarget], :last-of-type)::after {
   content: "" !important;
   display: block !important;
   position: absolute !important;
