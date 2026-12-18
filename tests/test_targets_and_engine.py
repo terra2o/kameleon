@@ -2045,6 +2045,10 @@ def test_firefox_chrome_target_renders_breeze_and_oxygen_and_preserves_user_file
     assert "inset 0 -2px 0 var(--kam-primary)" in oxy_chrome_css
     assert "background-color: var(--kam-oxy-hole-bg) !important;" in oxy_chrome_css
     assert "border: 1px solid var(--kam-oxy-hole-border) !important;" in oxy_chrome_css
+    assert "--tab-margin-block: 3px !important;" in oxy_chrome_css
+    assert "position: relative !important;" not in oxy_chrome_css
+    assert '#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([dragtarget]) {' in oxy_chrome_css
+    assert '#tabbrowser-tabs[orient="horizontal"]:not([movingtab]) .tabbrowser-tab:not([selected], [visuallyselected], :hover, [beforeselected-visible], [dragtarget], :last-of-type)::after' in oxy_chrome_css
     uc_after = user_chrome.read_text(encoding="utf-8")
     assert uc_after.count("/* kameleon:start */") == 1
     assert ".my-custom-rule { color: red; }" in uc_after
